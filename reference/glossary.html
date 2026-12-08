@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>术语表 — Web 渲染架构课程</title>
+  <title>术语表 — 前端核心原理课程</title>
   <link rel="stylesheet" href="../assets/course.css" />
   <script src="../assets/theme.js"></script>
 </head>
@@ -13,8 +13,9 @@
       <span class="brand">前端核心原理 · 互动课程</span>
       <div class="nav-links">
         <a href="../index.html">课程首页</a>
-        <a href="../lessons/0001-csr-vs-ssr-request-lifecycle.html">第 1 课：CSR vs SSR</a>
-        <a href="./csr-vs-ssr-cheatsheet.html">面试速查表</a>
+        <a href="./csr-vs-ssr-cheatsheet.html">CSR/SSR 速查</a>
+        <a href="./ssr-frameworks-cheatsheet.html">SSR 框架速查</a>
+        <a href="./micro-frontends-cheatsheet.html">微前端速查</a>
         <a href="./glossary.html" class="active">术语表</a>
       </div>
     </nav>
@@ -30,6 +31,8 @@
     </header>
 
     <section>
+      <h2 style="margin-top: 0;">模块一 · Web 渲染架构</h2>
+
       <div class="glossary-item" id="csr">
         <div class="glossary-term">客户端渲染 <span class="en">CSR (Client-Side Rendering)</span></div>
         <p>服务端仅返回极简的空壳 HTML（如 <code>&lt;div id="root"&gt;&lt;/div&gt;</code>）与 JavaScript 脚本链接；浏览器下载并执行 JS 后，由客户端发起数据请求并在浏览器中动态构建 DOM。传统 React/Vue SPA 属于典型 CSR。<sup class="cite"><a href="https://web.dev/articles/rendering-on-the-web" target="_blank" rel="noopener">[web.dev]</a></sup></p>
@@ -79,10 +82,72 @@
         <div class="glossary-term">同构代码 <span class="en">Isomorphic / Universal Code</span></div>
         <p>同一套前端组件与路由代码既能在 Node.js/Edge 服务端运行，也能在浏览器客户端运行。同构带来开发约束：不能在组件顶层直接访问 <code>window</code>、<code>document</code> 或 <code>localStorage</code>，并需防范服务端跨请求状态污染。<sup class="cite"><a href="https://vuejs.org/guide/scaling-up/ssr.html" target="_blank" rel="noopener">[vuejs.org]</a></sup></p>
       </div>
+
+      <div class="glossary-item" id="meta-framework">
+        <div class="glossary-term">元框架 <span class="en">Meta-Framework</span></div>
+        <p>构建在底层 UI 库（如 React、Vue、Svelte）之上的全栈/渲染架构框架（如 Next.js、Nuxt、React Router v7、SvelteKit），统一封装文件系统路由、双端打包、SSR/SSG 切换、数据获取与服务端部署适配。<sup class="cite"><a href="https://nextjs.org/docs/app/getting-started/server-and-client-components" target="_blank" rel="noopener">[nextjs.org]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="rsc">
+        <div class="glossary-term">React 服务端组件 <span class="en">RSC (React Server Components)</span></div>
+        <p>只在服务端执行、不将组件本身 JS 代码打包发送到浏览器的 React 组件模型。通过把非交互的数据读取与展示留在服务端，大幅削减客户端 JS 体积与水合开销；仅需交互的叶子组件用 <code>'use client'</code> 显式划定边界。<sup class="cite"><a href="https://nextjs.org/docs/app/getting-started/server-and-client-components" target="_blank" rel="noopener">[nextjs.org]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="hybrid-rendering">
+        <div class="glossary-term">混合渲染 <span class="en">Hybrid Rendering</span></div>
+        <p>在同一个 Web 应用内部，按路由粒度灵活组合多种渲染策略（如营销页走 SSG 预渲染、商品页走 SWR 缓存或动态 SSR、管理后台走纯 CSR），典型实现如 Nuxt 的 Nitro <code>routeRules</code> 与 SvelteKit 的页面级开关。<sup class="cite"><a href="https://nuxt.com/docs/guide/concepts/rendering" target="_blank" rel="noopener">[nuxt.com]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="islands">
+        <div class="glossary-term">孤岛架构 <span class="en">Islands Architecture</span></div>
+        <p>将页面主体输出为默认零 JS 的静态 HTML，仅对少数需要交互的局部组件（“孤岛”）按策略独立水合（如 <code>client:load</code> / <code>client:visible</code>），显著减少整页水合阻塞。代表框架为 Astro。<sup class="cite"><a href="https://docs.astro.build/en/concepts/islands/" target="_blank" rel="noopener">[astro.build]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="progressive-enhancement">
+        <div class="glossary-term">渐进增强 <span class="en">Progressive Enhancement</span></div>
+        <p>以原生 HTML 与 HTTP 语义为基线构建功能（例如表单提交与页面导航），在弱网或客户端 JS 尚未加载完成时核心流程仍能正常工作；待 JS 加载后再平滑升级为无刷新交互体验。代表路线为 React Router v7（原 Remix）。<sup class="cite"><a href="https://reactrouter.com/start/framework/routing" target="_blank" rel="noopener">[reactrouter.com]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="server-functions">
+        <div class="glossary-term">服务端函数 <span class="en">Server Functions / Actions</span></div>
+        <p>在现代全栈元框架中（如 Next.js Server Actions、TanStack Start Server Functions、React Router <code>action</code>）由编译器自动生成 RPC 端点的服务端执行函数：前端组件可直接按函数方式调用服务端数据库或密钥逻辑，而服务端代码本身不会被打包到浏览器端。<sup class="cite"><a href="https://nextjs.org/docs/app/getting-started/server-and-client-components" target="_blank" rel="noopener">[nextjs.org]</a></sup></p>
+      </div>
+
+      <h2>模块二 · 微前端架构</h2>
+
+      <div class="glossary-item" id="micro-frontends">
+        <div class="glossary-term">微前端 <span class="en">Micro Frontends</span></div>
+        <p>一种将多个可独立开发、独立测试、独立部署的前端应用组合成一个完整产品的架构风格，核心价值是解决大型多团队协作与历史技术栈渐进升级，而非单纯追求技术解耦。<sup class="cite"><a href="https://martinfowler.com/articles/micro-frontends.html" target="_blank" rel="noopener">[martinfowler.com]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="html-entry">
+        <div class="glossary-term">HTML 入口加载 <span class="en">HTML Entry</span></div>
+        <p>由蚂蚁 qiankun（<code>import-html-entry</code>）在国内普及的子应用加载机制：主应用直接通过 <code>fetch</code> 拉取子应用的 HTML 入口地址，自动解析其中的 DOM 结构、外链脚本与样式表并挂载至主容器，免去手工维护静态资源清单的繁琐配置。<sup class="cite"><a href="https://qiankun.umijs.org/" target="_blank" rel="noopener">[qiankun]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="js-sandbox">
+        <div class="glossary-term">JavaScript 运行时沙箱 <span class="en">JS Sandbox</span></div>
+        <p>微前端中用于隔离主子应用全局执行环境的机制，防止子应用随意改写 <code>window</code> 变量、定时器或全局事件造成相互污染。国内常见实现分为三类：快照沙箱、<code>Proxy</code> 代理沙箱（如 qiankun / micro-app 默认模式）与原生同源 <code>iframe</code> 沙箱（如 wujie / micro-app 1.0）。<sup class="cite"><a href="https://github.com/umijs/qiankun" target="_blank" rel="noopener">[qiankun]</a></sup><sup class="cite"><a href="https://wujie-micro.github.io/doc/" target="_blank" rel="noopener">[wujie]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="shadow-dom">
+        <div class="glossary-term">影子 DOM <span class="en">Shadow DOM</span></div>
+        <p>Web Components 浏览器原生标准之一，可在主文档节点下挂载一棵独立的封装 DOM 子树（<code>ShadowRoot</code>），由浏览器引擎原生阻断内外 CSS 样式渗透。微前端中需特别注意组件库将 Modal/Popover 挂至主应用 <code>document.body</code> 时可能引发的样式逃逸问题。<sup class="cite"><a href="https://wujie-micro.github.io/doc/" target="_blank" rel="noopener">[wujie]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="module-federation">
+        <div class="glossary-term">模块联邦 <span class="en">Module Federation</span></div>
+        <p>起源于 Webpack 5、现由 Zack Jackson 与字节跳动 Web Infra 团队联合演进至 2.0 的跨应用运行时模块共享方案，支持通过 <code>mf-manifest.json</code> 动态加载远程组件与依赖并自动同步 TypeScript 类型。注意：它聚焦于模块级共享，<strong>本身不自带 JS 沙箱与 CSS 隔离</strong>。<sup class="cite"><a href="https://module-federation.io/" target="_blank" rel="noopener">[module-federation.io]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="multi-zones">
+        <div class="glossary-term">多区架构 <span class="en">Multi-Zones</span></div>
+        <p>海外主流（以 Next.js / Vercel 为代表）的大型前端拆分方式：在同一域名下通过反向代理或边缘路由重写（Rewrites），将不同 URL 路径前缀（如 <code>/blog</code>、<code>/dashboard</code>）路由至各自独立构建与部署的完整应用，规避客户端运行时拼装的性能与沙箱开销。<sup class="cite"><a href="https://nextjs.org/docs/app/guides/multi-zones" target="_blank" rel="noopener">[nextjs.org]</a></sup></p>
+      </div>
     </section>
 
     <div class="teacher-note no-print">
-      <strong>复习建议：</strong>面试前可以遮住中文解释，只看英文缩写（TTFB / FCP / TTI / Hydration / Two-Wave Indexing），用 1～2 句话口述定义与因果关系。返回 <a href="../lessons/0001-csr-vs-ssr-request-lifecycle.html">第 1 课</a> 或 <a href="./csr-vs-ssr-cheatsheet.html">面试速查表</a>。
+      <strong>复习建议：</strong>面试前可以遮住中文解释，只看英文术语（TTFB / Hydration / HTML Entry / JS Sandbox / Shadow DOM / Module Federation / Multi-Zones），用 1～2 句话口述定义与工程取舍。返回 <a href="../index.html">课程首页</a>、<a href="./csr-vs-ssr-cheatsheet.html">渲染速查表</a> 或 <a href="./micro-frontends-cheatsheet.html">微前端速查表</a>。
     </div>
   </div>
 </body>

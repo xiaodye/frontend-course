@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第 3 课：国内微前端生态全景与三条隔离路线 — 前端核心原理课程</title>
+  <link rel="stylesheet" href="../assets/course.css" />
+  <script src="../assets/theme.js"></script>
+</head>
+<body>
+  <div class="page">
+    <nav class="course-nav">
+      <span class="brand">前端核心原理 · 互动课程</span>
+      <div class="nav-links">
+        <a href="../index.html">课程首页</a>
+        <a href="./0003-micro-frontends-china-ecosystem.html" class="active">第 3 课：国内微前端全景</a>
+        <a href="../reference/micro-frontends-cheatsheet.html">微前端速查表</a>
+        <a href="../reference/glossary.html">术语表</a>
+      </div>
+    </nav>
+
+    <header class="doc-header">
+      <p class="kicker">Lesson 0003 · Micro-Frontends &amp; Domestic Ecosystem</p>
+      <h1>国内微前端全景：为什么百花齐放，底层其实只有三条路？</h1>
+      <p class="subtitle">先回答一个很敏锐的观察——为什么蚂蚁、京东、腾讯、字节都在造微前端框架，而国外声音却小得多？再亲手用“冲突实验”把 qiankun、micro-app、wujie 与 Module Federation 彻底拆透。</p>
+      <div class="meta-strip">
+        <span>预计耗时：7～9 分钟</span>
+        <span>前置基础：写过 React / Vue SPA</span>
+        <span>本课收获：一眼看穿国内框架底层路线与面试选型话术</span>
+      </div>
+    </header>
+
+    <div class="callout">
+      <p class="callout-title">本课目标（对齐你的面试 Mission）</p>
+      <p>学完这一课，你将不再把 qiankun、micro-app、wujie、Garfish 当成一堆零散名词去背，而是能从<strong>国内外业务土壤差异</strong>、<strong>Why Not Iframe 权衡起点</strong>与<strong>JS/CSS/DOM 三条隔离路线</strong>出发，在面试里游刃有余地讲清“为什么要用、底层怎么隔离、坑在哪里、什么场景反而别用”。</p>
+    </div>
+
+    <!-- Section 1: Why China vs Overseas -->
+    <section>
+      <h2>一、先回答你的直觉：为什么国内微前端扎堆，国外却相对克制？</h2>
+      <p>微前端（<a href="../reference/glossary.html#micro-frontends">Micro Frontends</a>）的概念最早虽由海外 Thoughtworks 与 Cam Jackson 在 Martin Fowler 博客系统提出，但真正把<strong>浏览器运行时微前端框架</strong>推向大规模工程实践的，恰恰是国内大厂（蚂蚁 qiankun、京东 micro-app、腾讯 wujie、字节 Garfish）。<sup class="cite"><a href="#ref-1">[1]</a></sup></p>
+      <p>这并不是“国内爱造轮子”那么简单，而是由两边<strong>业务形态与技术约束的分歧</strong>决定的：</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 18%;">对比维度</th>
+              <th style="width: 41%;">国内主流大厂土壤（运行时微前端盛行）</th>
+              <th style="width: 41%;">海外主流工程土壤（编译期 / 路由级拆分优先）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>典型业务形态</strong></td>
+              <td>超大型 B 端中后台、云控制台、电商商家工作台、ERP——往往由十几个 BU 几十个前端团队长期共建“一个超级后台”。</td>
+              <td>大量 C 端电商、内容站与轻量 SaaS，极度看重 SEO、首屏 <a href="../reference/glossary.html#fcp">FCP</a> / LCP 与转化率，且近年深度绑定 Next.js / React Server Components（RSC）。<sup class="cite"><a href="#ref-6">[6]</a></sup></td>
+            </tr>
+            <tr>
+              <td><strong>核心诉求</strong></td>
+              <td>历史包袱重（jQuery / Vue 2 / Vue 3 / React 16 / React 18 长期共存），且强要求<strong>在同一个 SPA 壳子里无刷新切换</strong>、共享左侧菜单、登录态与全局弹窗。</td>
+              <td>技术栈相对统一（如全员 React + TypeScript），更厌恶运行时拼装带来的多份框架体积、版本漂移与线上排错黑盒。</td>
+            </tr>
+            <tr>
+              <td><strong>首选工程解</strong></td>
+              <td><strong>浏览器运行时集成框架</strong>（qiankun / micro-app / wujie / Garfish），用运行时沙箱强行把异构老旧应用缝成一个丝滑 SPA。</td>
+              <td><strong>Monorepo（Turborepo / Nx）</strong>解决代码复用 + <strong>Multi-Zones（边缘反向代理 / Nginx Rewrites）</strong>按 URL 路径（如 <code>/blog</code>、<code>/app</code>）垂直拆成独立部署的完整应用。<sup class="cite"><a href="#ref-6">[6]</a></sup></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout callout-warn">
+        <p class="callout-title">面试高分前提：先说清楚“微前端不是银弹”</p>
+        <p>Cam Jackson 在经典原文里强调：<strong>微前端本质是为了解决组织协作与独立发版问题，而不是技术升级目的</strong>。<sup class="cite"><a href="#ref-1">[1]</a></sup> 如果你的团队只有 3～5 个人、技术栈统一，强上运行时微前端只会白白引入沙箱兼容坑、重复依赖体积和联调复杂度——此时 <strong>Monorepo</strong> 或 <strong>Nginx 路径拆分</strong>才是更理性的选择。</p>
+      </div>
+    </section>
+
+    <!-- Section 2: Why Not Iframe -->
+    <section>
+      <h2>二、一切国内框架的起点：为什么不直接用 <code>&lt;iframe&gt;</code>？</h2>
+      <p>想真正理解国内这几个框架的演进逻辑，必须先看清它们的共同“假想敌”——原生 <code>&lt;iframe&gt;</code>。蚂蚁 qiankun 核心作者 kuitos 曾写过一篇被面试反复引用的文章 <em>Why Not Iframe</em>，一针见血地指出：<strong>如果只看隔离性，iframe 几乎已经满分；国内所有框架之所以存在，都是因为 iframe 隔离得“太彻底”，带来了四个无法根治的体验硬伤</strong>：<sup class="cite"><a href="#ref-2">[2]</a></sup></p>
+      <ul>
+        <li><strong>URL 与浏览器历史不同步：</strong>用户在子应用里点进三级页面，顺手按了一下浏览器刷新（F5），iframe 状态直接丢失退回首页；前进/后退行为也极易错乱。</li>
+        <li><strong>UI 与 DOM 彻底割裂（弹窗死穴）：</strong>子应用里弹出的全局 Modal / Drawer / Tooltip 只能被困在 iframe 那个小矩形框里居中，<strong>无法遮罩主应用的顶部导航与左侧菜单</strong>，超出边界还会被直接裁剪。</li>
+        <li><strong>全局状态与通信笨重：</strong>内存完全隔离，传数据只能靠 <code>postMessage</code> 序列化拷贝；跨域场景下主子应用免登、共享鉴权状态相当折腾。</li>
+        <li><strong>切页慢、白屏明显：</strong>每次进入 iframe 子应用都要重建一套完整的浏览器文档上下文并重拉资源，很难做到类似 SPA 的瞬切体验。</li>
+      </ul>
+      <p>于是，整个国内微前端生态的核心命题就变成了一道极其清晰的架构题：<strong>既要扔掉传统 iframe 的 UI/路由硬伤，又要亲手把 iframe 原生送你的 JS 隔离与 CSS 隔离重新造出来。</strong></p>
+    </section>
+
+    <!-- Section 3: Three Domestic Routes + Interactive Lab -->
+    <section>
+      <h2>三、剥开框架名字：国内主流生态底层的三条技术路线</h2>
+      <p>国内大厂开源的框架看似眼花缭乱，但按<strong>“DOM 放哪、JS 在哪跑、CSS 怎么隔”</strong>一拆，底层其实清晰地演进出了三条路线（外加一条构建期模块联邦对照线）：</p>
+
+      <ol>
+        <li>
+          <strong>路线一：HTML Entry + JS Proxy 沙箱（代表：蚂蚁 <a href="https://qiankun.umijs.org/" target="_blank" rel="noopener">qiankun</a>、字节 <a href="https://github.com/web-infra-dev/garfish" target="_blank" rel="noopener">Garfish</a>）</strong><sup class="cite"><a href="#ref-2">[2]</a></sup><sup class="cite"><a href="#ref-5">[5]</a></sup><br />
+          qiankun 基于 <code>single-spa</code> 封装并首创普及 <a href="../reference/glossary.html#html-entry">HTML Entry</a>（<code>import-html-entry</code>）：用 <code>fetch</code> 拉取子应用 HTML，解析出 DOM 直接塞进主应用容器，再把脚本放进 <a href="../reference/glossary.html#js-sandbox">JS Proxy 沙箱</a>里执行。优点是生态最成熟、接入案例最多；代价是子应用需按规范改造生命周期，原生 ESM/Vite 兼容曾是痛点（qiankun 3.0 正在重点演进原生 ESM 与 CSS <code>@scope</code>），且 CSS 严格隔离与 <code>document.body</code> 弹窗之间存在经典的“样式逃逸”矛盾。
+        </li>
+        <li>
+          <strong>路线二：类 Web Component + 双沙箱模式（代表：京东 <a href="https://micro-zoe.github.io/micro-app/" target="_blank" rel="noopener">micro-app</a>）</strong><sup class="cite"><a href="#ref-3">[3]</a></sup><br />
+          借鉴 Web Components 思路，让主应用像写普通组件一样写 <code>&lt;micro-app name="order" url="..."&gt;</code>，子应用几乎零侵入（通常只需配置 CORS）。有趣的是它刻意<strong>不用原生 Shadow DOM</strong>（避免破坏 React 16/17 的全局事件代理），而是用“模拟 Shadow DOM + 选择器自动加前缀”做样式隔离；JS 层面提供默认 <code>with + Proxy</code> 沙箱，并在 1.0 新增 <strong>iframe 沙箱模式</strong>以平滑兼容 Vite/ESM。
+        </li>
+        <li>
+          <strong>路线三：Web Component（DOM）+ 同源 iframe（JS）分离架构（代表：腾讯 <a href="https://wujie-micro.github.io/doc/" target="_blank" rel="noopener">无界 wujie</a>）</strong><sup class="cite"><a href="#ref-4">[4]</a></sup><br />
+          wujie 的架构巧思在于把 iframe 拆成两半用：<strong>保留隐藏的同源 iframe 来运行子应用 JS</strong>（白嫖浏览器原生 JS 沙箱、天然完美支持 Vite/ESM，且切菜单不销毁 iframe 就能实现应用级保活），同时<strong>劫持 iframe 的 DOM 操作，把真实元素投影渲染到主应用的原生 <a href="../reference/glossary.html#shadow-dom">Shadow DOM</a> 里</strong>，一举打破传统 iframe 弹窗无法全屏、刷新丢失路由的魔咒。
+        </li>
+      </ol>
+
+      <div class="callout callout-ssr">
+        <p class="callout-title">别混淆的对照线：Module Federation 2.0（Webpack 5 / Rspack / 字节 Web Infra）</p>
+        <p>由 Zack Jackson 与字节跳动 Web Infra 团队联合推进的 <a href="../reference/glossary.html#module-federation">Module Federation 2.0</a>（含 <code>mf-manifest.json</code> 协议与自动 TS 类型同步）解决的是<strong>跨仓库模块/组件级运行时共享</strong>（比如把订单表格组件动态分享给三个系统），<strong>它本身不提供 JS 沙箱和 CSS 样式隔离</strong>。<sup class="cite"><a href="#ref-5">[5]</a></sup> 面试时请明确区分：<strong>异构老系统整站拼装看 qiankun / micro-app / wujie，同技术栈跨仓共享组件与依赖看 Module Federation。</strong></p>
+      </div>
+
+      <h3>动手实验：微前端隔离实验室（故障注入对比）</h3>
+      <p>光看架构图容易记混。请在下方依次切换 <strong>原生 iframe → qiankun → micro-app → wujie</strong>，并点击 <strong>实验 A / B / C</strong> 注入三种生产环境高频故障，观察左侧“主应用 + 子应用”画面的真实变化：</p>
+      <p><strong>必做动作：</strong>切到 <strong>qiankun</strong> 后，先点“实验 B”和“实验 C”，再勾选上方的 <code>开启 strictStyleIsolation (Shadow DOM)</code>——亲眼看看为什么面试官总爱拿“Shadow DOM 弹窗样式丢失”来追问你！</p>
+
+      <div id="mfe-lab" class="sim-panel"></div>
+    </section>
+
+    <!-- Section 4: Retrieval Practice Quiz -->
+    <section>
+      <h2>四、检索练习：4 道面试级架构诊断题</h2>
+      <p>先不回翻上文，靠大脑主动提取来判断下面 4 个真实面试与选型场景。选完立刻出解析，巩固长期记忆。</p>
+      <div id="lesson-quiz" class="quiz-container"></div>
+    </section>
+
+    <!-- Section 5: Active Recall Interview Drill -->
+    <section>
+      <h2>五、60 秒面试口述演练（主动输出）</h2>
+      <div class="recall-box">
+        <p style="margin-bottom: 0.4rem;"><strong>模拟面试官提问：</strong>“国内微前端有 qiankun、micro-app、wujie 这么多框架，国外好像用得少一些。你能讲讲它们的底层区别吗？如果让你给公司新中后台做技术选型，你会怎么拍板？”</p>
+        <p style="font-size: 0.86rem; color: var(--ink-secondary); margin-bottom: 0.5rem;">先不要展开参考要点，在下方写出你的 4 步回答提纲（关键词即可）：</p>
+        <textarea placeholder="写下你的回答结构（例如：1. 为什么先问需不需要微前端 / 国内外差异… 2. Why Not Iframe… 3. 三条底层路线对比… 4. 具体选型落地原则…）"></textarea>
+        <details>
+          <summary>写完后展开：对照资深架构面试官的 4 项评分要点</summary>
+          <div class="recall-rubric">
+            <ol style="margin-bottom: 0;">
+              <li><strong>先破题“生态差异与适用边界”：</strong>指出微前端本质解决<strong>多团队独立部署与异构历史系统融合</strong>；国内巨石中后台多所以运行时微前端盛行，海外偏重 C 端指标与 RSC 所以更常用 Monorepo + Multi-Zones。先反问团队规模与技术栈是否真的需要上微前端。</li>
+              <li><strong>用 Why Not Iframe 建立逻辑起点：</strong>点出 iframe 隔离最好但死于<strong>弹窗受限、URL 刷新丢失、通信重与切页白屏</strong>，所有国内框架都是在绕开体验缺陷的同时重建隔离。</li>
+              <li><strong>按底层机制而非背 API 对比三大路线：</strong>qiankun/Garfish（HTML Entry + Proxy 沙箱，生态稳但需注意 Vite 与 Shadow DOM 弹窗样式逃逸）；micro-app（类 WebComponent 低侵入 + 模拟 Shadow DOM + 双沙箱）；wujie（同源 iframe 跑 JS + Shadow DOM 承 DOM，原生隔离且支持 Vite 与保活）。并顺带划清 Module Federation（跨仓模块共享、无沙箱）的边界。</li>
+              <li><strong>给出务实选型结论：</strong>小团队/同技术栈优先 Monorepo；历史 Webpack 老项目求稳选 qiankun；大量接入 Vite 子应用、低改造成本或需页面保活优先评估 wujie 或 micro-app（iframe 沙箱）；仅需跨仓库共享业务组件则上 Module Federation 2.0。</li>
+            </ol>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- Section 6: Primary Source -->
+    <section>
+      <h2>六、推荐一手精读</h2>
+      <div class="source-card">
+        <p style="margin: 0 0 0.45rem;"><strong>1. 架构奠基原文：</strong><a href="https://martinfowler.com/articles/micro-frontends.html" target="_blank" rel="noopener">Micro Frontends — Cam Jackson (martinfowler.com)</a></p>
+        <p style="margin: 0 0 0.7rem; font-size: 0.92rem; color: var(--ink-secondary);">建议精读其中的 <em>Benefits</em>、<em>Integration Approaches</em> 与 <em>Downsides</em> 三节（约 12 分钟），能帮你彻底摆脱“为了微前端而微前端”的盲区。</p>
+        <p style="margin: 0 0 0.45rem;"><strong>2. 国内架构对照：</strong><a href="https://qiankun.umijs.org/" target="_blank" rel="noopener">qiankun 官方文档</a> &amp; <a href="https://wujie-micro.github.io/doc/guide/" target="_blank" rel="noopener">无界 Wujie 架构设计指南</a></p>
+        <p style="margin: 0; font-size: 0.92rem; color: var(--ink-secondary);">把两者首页的架构对比放在一起读，能直观体会国内微前端从第一代 Proxy 沙箱向“Web Component + iframe 分离架构”演进的真实动因。完整速查对比已沉淀至 <a href="../reference/micro-frontends-cheatsheet.html">微前端国内生态选型速查表</a>。</p>
+      </div>
+    </section>
+
+    <!-- Teacher Reminder & Next Step -->
+    <div class="teacher-note">
+      <p style="margin: 0 0 0.45rem;"><strong>随时向你的 AI 老师追问：</strong>如果你对某个框架的细节（比如 qiankun 的 <code>ProxySandbox</code> 到底怎么写、wujie 劫持 <code>document</code> 时字体/事件会遇到什么坑、或者你当前业务该不该上微前端）想继续深挖，<strong>直接回到对话里问我</strong>。</p>
+      <p style="margin: 0; font-size: 0.88rem; color: var(--ink-secondary);">完成自测后，可以把第 4 节做错的题或第 5 节的选型回答发给我点评——确认扎实后，微前端专题下一课我们可以手写拆解 <strong>JS 沙箱（Snapshot / Proxy / iframe）与 CSS 隔离的底层代码实现</strong>。</p>
+    </div>
+
+    <!-- Footnotes / Citations -->
+    <footer class="footnotes">
+      <strong>参考与引用</strong>
+      <ol>
+        <li id="ref-1">Cam Jackson, <a href="https://martinfowler.com/articles/micro-frontends.html" target="_blank" rel="noopener"><em>Micro Frontends</em></a>, martinfowler.com — 微前端定义、组织自治初衷、五类集成方式及包体积与运维复杂度权衡。</li>
+        <li id="ref-2">Ant Financial / UmiJS Team, <a href="https://qiankun.umijs.org/" target="_blank" rel="noopener"><em>qiankun Documentation</em></a> &amp; <a href="https://github.com/umijs/qiankun" target="_blank" rel="noopener">GitHub Repo</a> — HTML Entry（<code>import-html-entry</code>）、Proxy 沙箱、样式隔离方案及“Why Not Iframe”设计动因。</li>
+        <li id="ref-3">JD Retail Open Source, <a href="https://micro-zoe.github.io/micro-app/" target="_blank" rel="noopener"><em>MicroApp Documentation</em></a> &amp; <a href="https://github.com/jd-opensource/micro-app" target="_blank" rel="noopener">GitHub Repo</a> — 类 WebComponent 接入、模拟 Shadow DOM 样式隔离与 <code>with</code> / <code>iframe</code> 双沙箱机制。</li>
+        <li id="ref-4">Tencent Open Source, <a href="https://wujie-micro.github.io/doc/" target="_blank" rel="noopener"><em>Wujie (无界) Documentation</em></a> &amp; <a href="https://github.com/Tencent/wujie" target="_blank" rel="noopener">GitHub Repo</a> — Web Components + 原生同源 iframe 分离架构、Vite/ESM 兼容及保活能力。</li>
+        <li id="ref-5">ByteDance Web Infra, <a href="https://github.com/web-infra-dev/garfish" target="_blank" rel="noopener"><em>Garfish</em></a> &amp; <a href="https://module-federation.io/" target="_blank" rel="noopener"><em>Module Federation 2.0</em></a> — 整应用运行时微前端与模块级联邦共享的边界与演进。</li>
+        <li id="ref-6">Vercel / Next.js Docs, <a href="https://nextjs.org/docs/app/guides/multi-zones" target="_blank" rel="noopener"><em>Multi-Zones Guide</em></a> — 海外生态通过路由代理按路径垂直拆分独立部署应用的标准模式。</li>
+      </ol>
+    </footer>
+  </div>
+
+  <script src="../assets/mfe-sandbox-sim.js"></script>
+  <script src="../assets/quiz.js"></script>
+  <script>
+    // Mount Interactive Micro-Frontend Isolation Lab
+    window.MfeSandboxSim.mount(document.getElementById('mfe-lab'));
+
+    // Mount Lesson 2 Retrieval Practice Quiz
+    // All 4 options per question are strictly 21 Chinese characters with zero formatting clues.
+    window.CourseQuiz.mount(document.getElementById('lesson-quiz'), [
+      {
+        question: '1. 为什么海外主流前端团队（如 Next.js 生态）对客户端运行时微前端相对克制，而国内大厂反而涌现出众多微前端框架？',
+        options: [
+          '国外浏览器普遍禁止前端在运行时动态拉取脚本',
+          '海外互联网产品全部由单人维护无需跨团队协作',
+          '海外偏重指标与多区拆分国内重巨石中后台融合',
+          '国外框架不支持在同一域名下部署多个独立应用',
+        ],
+        correctIndex: 2,
+        explanation: '核心在于业务与技术土壤差异：国内超大型 B 端中后台常需多 BU 异构老旧技术栈在同一个 SPA 壳子里无刷新融合；而海外更重 C 端首屏性能、SEO 与 RSC 架构，普遍优先用 Monorepo + Multi-Zones（路由代理垂直拆分）规避客户端运行时拼装开销。',
+      },
+      {
+        question: '2. 面试官追问：“原生 iframe 本身就能提供最彻底的 JS 与 CSS 隔离，为什么国内大厂还要费力研发 qiankun、wujie 等框架？”最切中要害的回答是？',
+        options: [
+          '弹窗受限于子视口且路由刷新丢失割裂单页体验',
+          '现代浏览器已全面废弃内嵌框架标签并禁止渲染',
+          '内嵌框架无法执行异步请求且不能加载样式文件',
+          '内嵌框架完全不支持跨域通信也不支持静态缓存',
+        ],
+        correctIndex: 0,
+        explanation: '正如 kuitos 在《Why Not Iframe》中总结的：iframe 的隔离能力几乎完美，但正因为隔离过于彻底，导致子应用弹窗无法全屏遮罩主应用、刷新后 URL 状态丢失、通信笨重且切换重建白屏，无法满足复杂中后台的一体化 SPA 体验。',
+      },
+      {
+        question: '3. 某团队在 qiankun 主应用中接入 React 子应用并开启 strictStyleIsolation（Shadow DOM）后，样式污染消失了，但子应用点击弹出的全屏 Modal 却完全失去了样式。最合理的根因判断是？',
+        options: [
+          '代理沙箱拦截了弹窗组件的所有点击与关闭事件',
+          '子应用脚本在严格隔离模式下被浏览器暂停执行',
+          '主应用路由切换瞬间卸载了子应用的全部静态包',
+          '弹窗默认挂到主应用主体节点脱离了影子根节点',
+        ],
+        correctIndex: 3,
+        explanation: '组件库（如 AntD / Element）的 Modal、Tooltip 等默认通过 Portal 挂载到主应用的 document.body 上，脱离了子应用所在的 ShadowRoot 边界，导致封装在 Shadow DOM 内部的样式规则无法作用于弹窗——这就是经典的“Shadow DOM 样式逃逸”。',
+      },
+      {
+        question: '4. 关于腾讯无界（wujie）与字节参与推动的 Module Federation 2.0，以下哪项底层机制对比最准确？',
+        options: [
+          '无界纯靠代理模拟环境而联邦自带完整样式隔离',
+          '无界用内嵌框架跑脚本而联邦侧重跨仓共享模块',
+          '两者均须把全部子应用合并进单一构建统一发版',
+          '两者都只支持同版本框架且完全不兼容现代构建',
+        ],
+        correctIndex: 1,
+        explanation: '无界（wujie）的核心是“JS 跑在隐藏同源 iframe，DOM 投影进主应用 Shadow DOM”，提供原生级沙箱与保活；而 Module Federation 2.0 聚焦于跨仓库在运行时动态共享模块/组件与依赖，本身不提供 JS/CSS 运行时沙箱隔离。',
+      },
+    ]);
+  </script>
+</body>
+</html>

@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第 2 课：常见 SSR 框架对比与技术选型 — 前端核心原理课程</title>
+  <link rel="stylesheet" href="../assets/course.css" />
+  <script src="../assets/theme.js"></script>
+</head>
+<body>
+  <div class="page">
+    <nav class="course-nav">
+      <span class="brand">前端核心原理 · 互动课程</span>
+      <div class="nav-links">
+        <a href="../index.html">课程首页</a>
+        <a href="./0001-csr-vs-ssr-request-lifecycle.html">第 1 课</a>
+        <a href="./0002-ssr-frameworks-and-selection.html" class="active">第 2 课：SSR 框架选型</a>
+        <a href="../reference/ssr-frameworks-cheatsheet.html">框架选型速查</a>
+        <a href="../reference/glossary.html">术语表</a>
+      </div>
+    </nav>
+
+    <header class="doc-header">
+      <p class="kicker">Lesson 0002 · SSR Meta-Frameworks &amp; Architecture Selection</p>
+      <h1>常见服务端渲染框架的区别与技术选型</h1>
+      <p class="subtitle">面试时只答“React 用 Next、Vue 用 Nuxt”只能拿及格分——真正拉出差距的，是看懂它们各自如何化解第 1 课的“水合恐怖谷”与“算力成本”，再落回业务与团队约束做选型。</p>
+      <div class="meta-strip">
+        <span>预计耗时：7～9 分钟</span>
+        <span>前置课时：<a href="./0001-csr-vs-ssr-request-lifecycle.html">第 1 课：CSR vs SSR</a></span>
+        <span>本课收获：建立可复用的 4 步 SSR 框架选型模型</span>
+      </div>
+    </header>
+
+    <div class="callout">
+      <p class="callout-title">本课目标（对齐你的面试 Mission）</p>
+      <p>学完这一课，你将能按<strong>底层渲染范式</strong>讲清六大主流 <a href="../reference/glossary.html#meta-framework">元框架（Meta-Framework）</a>——<strong>Next.js、Nuxt、Astro、React Router v7（原 Remix）、TanStack Start、SvelteKit</strong> 的本质分歧，并在面对任意业务场景时，用“先判是否要 SSR → 内容型还是应用型 → 团队栈与招聘 → 部署边界”四步法给出经得起追问的选型方案。</p>
+    </div>
+
+    <!-- Section 1: Why Meta-Frameworks Exist -->
+    <section>
+      <h2>一、为什么生产环境几乎没人“手写原生 SSR”？</h2>
+      <p>在 <a href="./0001-csr-vs-ssr-request-lifecycle.html">第 1 课</a> 中我们看到，最小化的 SSR 似乎只是服务端调一次 <code>renderToString</code>、客户端调一次 <code>hydrateRoot</code>。但一旦进入真实项目，你会立刻撞上五道工程难题：双端构建产物同步、路由级代码分割、首屏数据序列化注水、服务端缓存与防状态污染，以及按页面切换静态/动态模式。</p>
+      <p>现代 <strong>SSR 元框架</strong>正是为了把这套脏活封装成确定性架构而生的。但不同框架解决第 1 课那两个核心痛点（<strong>客户端水合太重</strong>与<strong>服务端算力太贵</strong>）的思路截然不同——这才是它们真正的区别，而不仅仅是绑定的 UI 库不同。</p>
+    </section>
+
+    <!-- Section 2: Four Architectural Paradigms -->
+    <section>
+      <h2>二、六大主流 SSR 框架：五条截然不同的架构路线</h2>
+
+      <h3>1. RSC 全栈减法路线：Next.js（App Router）</h3>
+      <p><strong>核心思路：</strong>React 生态的绝对主流。Next.js App Router 默认所有组件都是 <a href="../reference/glossary.html#rsc">React Server Components（RSC）</a>——它们只在服务端运行，<strong>完全不把组件本身的 JS 发给浏览器</strong>；只有顶部显式声明 <code>'use client'</code> 的局部组件才会参与客户端水合。<sup class="cite"><a href="#ref-1">[1]</a></sup> 同时，框架根据你是否使用动态 API（如 <code>cookies()</code>、<code>headers()</code> 或 <code>cache: 'no-store'</code>）自动把路由划分成 <strong>SSG（静态）、ISR（定时增量更新）或动态 SSR</strong>。<sup class="cite"><a href="#ref-1">[1]</a></sup></p>
+      <p><strong>面试必提代价：</strong>RSC + 客户端边界 + 多层缓存的心智模型较陡峭；大量进阶能力（图片优化、边缘缓存）与 Vercel 深度契合，若部署到公司自建多节点 K8s 集群，需要额外规划共享缓存（如 Redis 或 OpenNext 适配）。</p>
+
+      <h3>2. Nitro 跨平台混合渲染路线：Nuxt（Vue 3 生态）</h3>
+      <p><strong>核心思路：</strong>Vue 官方旗舰元框架，最核心的护城河是底层独立的 <strong>Nitro</strong> 服务端引擎。<sup class="cite"><a href="#ref-2">[2]</a></sup> 借助 Nitro，一份 Nuxt 产物几乎零配置就能部署到 Node.js、Serverless 或 Cloudflare Workers；更重要的是通过 <code>routeRules</code> 实现极直观的路由级<a href="../reference/glossary.html#hybrid-rendering">混合渲染</a>：首页走 <code>prerender: true</code>（纯静态）、博客走 <code>swr: true</code>（边缘缓存后台刷新）、管理后台直接 <code>ssr: false</code> 切回纯 CSR。<sup class="cite"><a href="#ref-2">[2]</a></sup></p>
+      <p><strong>面试必提代价：</strong>未采用 RSC 这类组件级零客户端 JS 范式，仍以经典整页同构水合为主；在海外大型全栈生态中体量小于 Next.js。</p>
+
+      <h3>3. 孤岛零 JS 路线：Astro（UI 框架无关）</h3>
+      <p><strong>核心思路：</strong>如果说传统 SSR 是在“先整页水合，再想办法优化”，Astro 则是直接掀桌子——<strong>默认向浏览器下发 0 KB 客户端 JS</strong>。<sup class="cite"><a href="#ref-3">[3]</a></sup> 页面主体编译为纯 HTML，只有真正需要交互的局部组件（轮播图、价格计算器、评论框）才会作为“<a href="../reference/glossary.html#islands">孤岛</a>”按需水合，且可精确控制时机（<code>client:load</code> / <code>client:idle</code> / <code>client:visible</code>），甚至在同一页面混用 React、Vue 与 Svelte 组件。<sup class="cite"><a href="#ref-3">[3]</a></sup> 它不仅能做 SSG，装上 Adapter（如 Node / Cloudflare）即可按需开启动态 SSR，还支持 <strong>Server Islands（<code>server:defer</code>）</strong>：静态骨架走 CDN 秒出，登录头像或实时库存由服务端异步补入。<sup class="cite"><a href="#ref-4">[4]</a></sup></p>
+      <p><strong>面试必提代价：</strong>本质上偏向多页内容型架构（MPA），不同孤岛间共享复杂全局状态不如纯 SPA/Next.js 顺手，不适合 Figma、飞书文档或超重交互 SaaS 应用。</p>
+
+      <h3>4. Web 标准渐进增强路线：React Router v7（原 Remix 合并）</h3>
+      <p><strong>核心思路：</strong>Remix 的核心全栈架构已正式合并进 <strong>React Router v7 的 Framework Mode</strong>。<sup class="cite"><a href="#ref-5">[5]</a></sup> 它不发明专有抽象，而是紧贴浏览器与 HTTP 原生标准（<code>Request</code>、<code>Response</code>、<code>FormData</code>）：每个嵌套路由文件同时定义服务端读数据 <code>loader</code> 与写数据 <code>action</code>，并基于原生 HTML <code>&lt;Form&gt;</code> 实现<a href="../reference/glossary.html#progressive-enhancement">渐进增强</a>——即便弱网下客户端 JS 还没加载完，表单依然能提交成功并由服务端完成跳转与数据刷新。<sup class="cite"><a href="#ref-5">[5]</a></sup></p>
+      <p><strong>面试必提代价：</strong>社区现成模板和企业招聘心智覆盖率不如 Next.js；对于习惯客户端全局状态管理（Redux/Zustand）的团队，需要转变到以路由和 URL 为中心的数据流思维。</p>
+
+      <h3>5. 全链路类型安全与显式 RPC 路线：TanStack Start</h3>
+      <div class="callout callout-warn">
+        <p class="callout-title">面试高频纠偏：TanStack 下载量极高 ≠ 都是 SSR 框架</p>
+        <p>TanStack 家族在 npm 上拥有千万级周下载量，但主力其实是可插进任意项目的无头基础库（<strong>TanStack Query / Table / Router</strong>）；真正对标 Next.js 与 React Router v7 的全栈 SSR 元框架叫 <strong>TanStack Start</strong>，是当下 React 社区增长最快的新锐挑战者。</p>
+      </div>
+      <p><strong>核心思路：</strong>构建在 <strong>TanStack Router + Vite + Nitro</strong>（与 Nuxt 同源的跨平台服务端引擎）之上，支持完整文档 SSR 与 Streaming SSR。<sup class="cite"><a href="#ref-6">[6]</a></sup> 它最锋利的两张王牌是：① <strong>端到端极致类型安全</strong>——连路由路径、动态参数和 URL 查询参数（Search Params）都受 TypeScript 严格校验；② <strong>显式服务端边界</strong>——不强制推行 Next.js 那种“默认全员 RSC + 隐式多层缓存”，而是通过 <a href="../reference/glossary.html#server-functions"><code>createServerFn</code></a> 显式编写仅在服务端执行的 RPC 函数，客户端与服务端职责清清楚楚，并能无缝配合 TanStack Query 管理客户端缓存与乐观更新，同时依靠 Nitro 零锁定部署到 Node、Bun 或 Cloudflare Workers。<sup class="cite"><a href="#ref-6">[6]</a></sup></p>
+      <p><strong>面试必提代价：</strong>起步晚于 Next.js，大型企业的存量生产案例与专门招聘池体量仍明显较小；路线偏传统 SSR + 显式 RPC（RSC 非默认核心范式），削减客户端组件 JS 体积的能力不如默认 RSC 激进。</p>
+
+      <h3>6. 编译期极致轻量路线：SvelteKit</h3>
+      <p><strong>核心思路：</strong>Svelte 官方元框架，靠编译期把组件直接编译成细粒度 DOM 操作，省去了虚拟 DOM 运行时，水合开销天然极低。每个路由可通过 <code>export const ssr / csr / prerender</code> 精细控制渲染模式，并依靠官方 <strong>Adapters</strong>（<code>adapter-node</code>、<code>adapter-cloudflare</code>、<code>adapter-static</code> 等）无缝适配任意托管环境。<sup class="cite"><a href="#ref-7">[7]</a></sup></p>
+      <p><strong>面试必提代价：</strong>工程与性能口碑极佳，但<strong>组织与招聘现实</strong>不可忽视——在国内团队中，Svelte 候选人供给与成熟企业级 UI 组件库生态远不如 React 和 Vue。</p>
+
+      <div class="callout callout-ssr">
+        <p class="callout-title">速查对比表</p>
+        <p>六大框架一页横向对比矩阵与 React 三强选型速答已收录至 <a href="../reference/ssr-frameworks-cheatsheet.html">主流 SSR 框架对比与技术选型速查表</a>，面试前可直接打印速览。</p>
+      </div>
+    </section>
+
+    <!-- Section 3: Interactive Architecture Decision Lab -->
+    <section>
+      <h2>三、动手演练：技术选型决策沙盘</h2>
+      <p>面试里最忌讳“脱离业务空谈框架好坏”。试着在下面自由组合<strong>业务形态、团队技术栈、核心架构诉求</strong>三个真实约束，观察推荐选型为何变化，并重点看清每个推荐背后<strong>面试官一定会追问的代价</strong>。</p>
+      <div id="framework-decision-lab" class="decision-lab"></div>
+    </section>
+
+    <!-- Section 4: Retrieval Practice Quiz -->
+    <section>
+      <h2>四、检索练习：5 道面试级框架选型诊断题</h2>
+      <p>合上刚才的对比表，靠回忆判断下面 5 个真实架构决策场景。每题提交后立刻给出机制解析。</p>
+      <div id="lesson2-quiz" class="quiz-container"></div>
+    </section>
+
+    <!-- Section 5: Active Recall Interview Drill -->
+    <section>
+      <h2>五、60 秒面试架构答辩（主动输出）</h2>
+      <div class="recall-box">
+        <p style="margin-bottom: 0.4rem;"><strong>模拟面试官提问：</strong>“公司准备同时做一个对公品牌官网（强 SEO、几十篇案例文章）和一个面向 B 端客户的登录态数据看板，团队目前有 5 个写 React 的前端，运维要求全部部署在自建 K8s 集群里。你会怎么选型？为什么？”</p>
+        <p style="font-size: 0.86rem; color: var(--ink-secondary); margin-bottom: 0.5rem;">先在下方写出你的选型方案与理由（拆成 2～3 点），写完再展开参考评分要点对照：</p>
+        <textarea placeholder="写下你的选型思路（例如：1. 是否拆成两个应用还是混合架构… 2. 官网选 Astro 还是 Next.js… 3. 看板为什么不必强上 SSR… 4. 自建 K8s 需要注意什么…）"></textarea>
+        <details>
+          <summary>写完后展开：对照资深面试官的 4 项评分要点</summary>
+          <div class="recall-rubric">
+            <ol style="margin-bottom: 0;">
+              <li><strong>先做业务拆解，不盲目“一锅炖”：</strong>指出品牌官网（公开、重 SEO/FCP）与 B 端看板（登录态、无 SEO、重交互）渲染需求截然相反，<strong>可以拆成两个独立应用</strong>，避免互相拖累复杂度。</li>
+              <li><strong>给出清晰且对齐团队栈的组合方案：</strong>
+                <ul>
+                  <li><em>方案 A（极致轻量推荐）：</em>品牌官网用 <strong>Astro</strong>（默认零 JS、可嵌 React 孤岛、静态产物直接塞 Nginx/CDN）；B 端看板用 <strong>Vite + React SPA（纯 CSR）</strong>，开发最简单、零服务端渲染算力消耗。</li>
+                  <li><em>方案 B（统一单体仓库）：</em>若强要求复用同一套认证/布局，可用 <strong>Next.js</strong> 或 <strong>React Router v7</strong>，官网路由走 SSG/ISR，看板路由走客户端交互。</li>
+                </ul>
+              </li>
+              <li><strong>主动回应“自建 K8s 部署”约束：</strong>若选 Next.js，必须主动点出多副本 K8s 下本地文件缓存不共享的问题，需配合 Redis 自定义 Cache Handler 或将纯静态官网直接走 CDN 卸载流量；而 Astro 静态导出 + Vite SPA 在 K8s 上只需极简 Nginx 容器，运维成本最低。</li>
+              <li><strong>展现工程克制感：</strong>明确说出“看板没必要为了用 SSR 而用 SSR”，呼应第 1 课的核心取舍原则。</li>
+            </ol>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- Section 6: Primary Source Recommendation -->
+    <section>
+      <h2>六、推荐一手精读</h2>
+      <div class="source-card">
+        <p style="margin: 0 0 0.45rem;"><strong>核心原文 1：</strong><a href="https://docs.astro.build/en/concepts/islands/" target="_blank" rel="noopener">Astro Islands Architecture (docs.astro.build)</a></p>
+        <p style="margin: 0 0 0.65rem; font-size: 0.92rem; color: var(--ink-secondary);">短短几屏就能彻底看懂为什么“局部水合”能直接切中第 1 课的 TTI 恐怖谷，以及它与整页水合（SPA/传统 SSR）的分界线。</p>
+        <p style="margin: 0 0 0.45rem;"><strong>核心原文 2：</strong><a href="https://nuxt.com/docs/guide/concepts/rendering" target="_blank" rel="noopener">Nuxt Rendering Modes &amp; Hybrid Rendering (nuxt.com)</a></p>
+        <p style="margin: 0; font-size: 0.92rem; color: var(--ink-secondary);">非常清晰地展示了现代元框架如何打破“全站只能选一种渲染模式”的旧思维，按路由自由组合 SSG / SWR / SSR / CSR。</p>
+      </div>
+    </section>
+
+    <!-- Teacher Reminder -->
+    <div class="teacher-note">
+      <p style="margin: 0 0 0.45rem;"><strong>随时向你的 AI 老师追问：</strong>如果你对某个具体框架（比如 Next.js 的 RSC 到底怎么和传统 SSR 协同、或者 React Router v7 怎么从老 SPA 渐进迁移）还想深挖，<strong>直接回到对话里问我</strong>。</p>
+      <p style="margin: 0; font-size: 0.88rem; color: var(--ink-secondary);">把第 4 节做错的题或第 5 节的答辩思路发给我，我可以化身面试官对你做一轮真实追问压力测试！</p>
+    </div>
+
+    <!-- Footnotes -->
+    <footer class="footnotes">
+      <strong>参考与引用</strong>
+      <ol>
+        <li id="ref-1">Next.js Official Docs, <a href="https://nextjs.org/docs/app/getting-started/server-and-client-components" target="_blank" rel="noopener"><em>Server and Client Components</em></a>, nextjs.org — App Router 默认 RSC 模型、<code>'use client'</code> 边界与静态/ISR/动态渲染机制。</li>
+        <li id="ref-2">Nuxt Official Docs, <a href="https://nuxt.com/docs/guide/concepts/rendering" target="_blank" rel="noopener"><em>Rendering Modes</em></a>, nuxt.com — Universal Rendering、Nitro 引擎与 <code>routeRules</code> 路由级混合渲染。</li>
+        <li id="ref-3">Astro Official Docs, <a href="https://docs.astro.build/en/concepts/islands/" target="_blank" rel="noopener"><em>Astro Islands</em></a>, docs.astro.build — 默认零 JS 理念与 <code>client:*</code> 局部按需水合指令。</li>
+        <li id="ref-4">Astro Official Docs, <a href="https://docs.astro.build/en/guides/on-demand-rendering/" target="_blank" rel="noopener"><em>On-demand Rendering &amp; Server Islands</em></a>, docs.astro.build — Server Adapters 动态 SSR 与 <code>server:defer</code> 服务端孤岛。</li>
+        <li id="ref-5">React Router Official Docs, <a href="https://reactrouter.com/start/framework/routing" target="_blank" rel="noopener"><em>Framework Mode (Remix merged)</em></a>, reactrouter.com — 基于 Vite 的全栈 SSR、<code>loader</code>/<code>action</code> 与原生表单渐进增强。</li>
+        <li id="ref-6">TanStack Official Docs, <a href="https://tanstack.com/start/latest/docs/framework/react/overview" target="_blank" rel="noopener"><em>TanStack Start Overview &amp; Server Functions</em></a>, tanstack.com — 基于 TanStack Router、Vite 与 Nitro 的类型安全全栈 SSR 与 <code>createServerFn</code>。</li>
+        <li id="ref-7">SvelteKit Official Docs, <a href="https://svelte.dev/docs/kit/page-options" target="_blank" rel="noopener"><em>Page Options &amp; Adapters</em></a>, svelte.dev — 路由级 <code>ssr</code>/<code>csr</code>/<code>prerender</code> 控制与多平台部署适配器。</li>
+      </ol>
+    </footer>
+  </div>
+
+  <script src="../assets/decision-lab.js"></script>
+  <script src="../assets/quiz.js"></script>
+  <script>
+    // Mount Lesson 2 Architecture Decision Lab
+    window.DecisionLab.mount(document.getElementById('framework-decision-lab'), {
+      dimensions: [
+        {
+          key: 'biz',
+          label: '1. 业务页面形态',
+          options: [
+            { value: 'content', label: '内容站 / 文档 / 营销官网' },
+            { value: 'fullstack', label: '高动态电商 / 社区 / 全栈产品' },
+            { value: 'admin', label: '登录后内部后台 / 强交互工具' },
+          ],
+        },
+        {
+          key: 'stack',
+          label: '2. 团队主技术栈',
+          options: [
+            { value: 'react', label: 'React 为主' },
+            { value: 'vue', label: 'Vue 为主' },
+            { value: 'open', label: '不限栈 / 极客小团队' },
+          ],
+        },
+        {
+          key: 'priority',
+          label: '3. 首要工程诉求',
+          options: [
+            { value: 'ecosystem', label: '生态最全 + 好招人' },
+            { value: 'typesafe', label: '端到端类型安全 + 显式服务端' },
+            { value: 'portable', label: '无云厂商锁定 + Web 标准' },
+            { value: 'perf', label: '极致首屏速度 + 最小 JS' },
+          ],
+        },
+      ],
+      evaluate: function (s) {
+        // Rule 1: Auth-only internal admin -> Don't over-engineer with SSR!
+        if (s.biz === 'admin') {
+          const ui = s.stack === 'vue' ? 'Vue 3' : s.stack === 'react' ? 'React' : 'React / Vue / Svelte';
+          return {
+            primary: `Vite + ${ui}（纯 CSR 单页应用）`,
+            badge: '无需强上 SSR',
+            badgeClass: 'badge-csr',
+            why: '登录后的内部管理后台或重交互工具没有公网 SEO 需求，且强个性化数据难以共享服务端缓存。采用纯 CSR 静态托管在 CDN/Nginx 上，开发最简单、零服务端渲染 CPU 账单。',
+            runnerUp: s.stack === 'vue'
+              ? '若该后台未来要与公开官网共用代码库，可选 Nuxt 并对 /admin/** 配置 routeRules: { ssr: false }。'
+              : '若需要强一体化 BFF 接口层，可用 React Router v7 或 Next.js，但后台核心视图依然以客户端交互为主。',
+            caveat: '面试官会追问“那首屏 JS 包太大怎么办？”——回答应落在路由懒加载（Code Splitting）、分包压缩、HTTP 强缓存与接口预拉取，而不是盲目用 SSR 掩盖包体积问题。',
+          };
+        }
+
+        // Rule 2: Content-heavy site -> Astro shines (especially for perf/portable/open)
+        if (s.biz === 'content') {
+          if (s.priority === 'perf' || s.stack === 'open' || s.priority === 'portable') {
+            return {
+              primary: 'Astro（孤岛架构 + 按需 Server Adapter）',
+              badge: '默认零 JS',
+              badgeClass: 'badge-ssr',
+              why: '内容营销页、博客和文档 90% 以上不需要客户端运行框架。Astro 默认发 0 KB 客户端 JS，从根源消灭整页水合恐怖谷，且可以直接嵌入你团队熟悉的 React/Vue 交互孤岛，动态区块还能用 Server Islands 异步补入。',
+              runnerUp: s.stack === 'vue'
+                ? '如果团队强要求全程只写 Vue 生态与统一全栈路由，可选 Nuxt（开启 prerender 静态生成或 SWR）。'
+                : '如果官网很快会演化成复杂登录态交易全栈应用，可选 Next.js App Router（SSG + ISR）。',
+              caveat: '面试官会追问“以后官网要加复杂跨页购物车或登录状态怎么办？”——要说明 Astro 偏多页（MPA）模型，轻量状态可用 Nano Stores / Server Islands，若应用交互占比反转超过内容，应拆分或迁移应用型框架。',
+            };
+          }
+          // Content + ecosystem priority
+          if (s.stack === 'vue') {
+            return {
+              primary: 'Nuxt（SSG 预渲染 + Nitro 混合渲染）',
+              badge: 'Vue 旗舰',
+              badgeClass: 'badge-ssr',
+              why: '在保证 Vue 生态与招聘统一的前提下，Nuxt 的 prerender 与 SWR 缓存规则能把内容页直接静态化推上 CDN，兼顾高 SEO 与低服务器压力。',
+              runnerUp: '若对移动端 LCP/零 JS 指标有极致追求且交互极少，Astro 是性能更激进的备选。',
+              caveat: '面试官会追问“纯内容页用 Nuxt 还是会下发 Vue 运行时 JS，怎么压低水合成本？”——需结合静态路由剪裁、组件懒水合与 CDN 边缘缓存作答。',
+            };
+          }
+          return {
+            primary: 'Next.js App Router（SSG / ISR + RSC）',
+            badge: 'React 主流',
+            badgeClass: 'badge-ssr',
+            why: '团队以 React 为主且看重生态与招人时，Next.js 默认的 RSC（零客户端 JS 服务端组件）加上 SSG/ISR 可以很好地兼顾内容页 SEO、内置图片优化与未来向全栈扩展的平滑度。',
+            runnerUp: '若页面 95% 是纯静态文档/营销页且无复杂应用交互，Astro 的零运行时开销和部署简洁度更胜一筹。',
+            caveat: '面试官会追问“Next.js 自托管时 ISR 缓存怎么在多台服务器间同步？”——需提到配置自定义 Cache Handler（如 Redis）或前置 CDN 缓存策略。',
+          };
+        }
+
+        // Rule 3: Dynamic full-stack app (e-commerce / community / SaaS)
+        if (s.stack === 'vue') {
+          return {
+            primary: 'Nuxt（Universal SSR + Nitro 引擎）',
+            badge: 'Vue 全栈首选',
+            badgeClass: 'badge-ssr',
+            why: 'Vue 生态做动态 SSR 与混合渲染的不二之选。Nitro 引擎让 API 路由、缓存层与多云部署（Node / Cloudflare Workers / Serverless）无缝打通，并能用 routeRules 精准区分商品页（SWR/SSR）与个人中心（动态 SSR/CSR）。',
+            runnerUp: '几乎没有同量级 Vue SSR 竞品；若仅部分营销落地页要极速首屏，可单独拆分 Astro 子站。',
+            caveat: '面试官会追问“高并发 SSR 场景下 Node 服务器 CPU 打满怎么扛？”——应结合 Nitro 路由缓存（SWR）、热点页面 CDN 缓存与组件级缓存/降级 CSR 作答。',
+          };
+        }
+
+        if (s.stack === 'open' && s.priority === 'perf') {
+          return {
+            primary: 'SvelteKit（编译期轻量 + 官方 Adapters）',
+            badge: '极致运行时体积',
+            badgeClass: 'badge-ssr',
+            why: '不限技术栈且追求极致包体积与运行速度时，SvelteKit 通过编译期消除虚拟 DOM 运行时，水合速度极快，且每个路由可独立开关 ssr/csr/prerender，通过 Adapters 自由部署到任意 Node 或 Edge 平台。',
+            runnerUp: '如果团队未来有大规模扩招计划，应尽早评估转向 Next.js 或 Nuxt 以降低招聘门槛。',
+            caveat: '面试官一定会追问“选小众框架的团队风险怎么兜底？”——必须坦诚指出国内招聘池小、复杂企业级组件库（如高级表格/富文本）需自研或封装原生库，仅推荐小而精的团队采用。',
+          };
+        }
+
+        if (s.priority === 'typesafe') {
+          return {
+            primary: 'TanStack Start（TanStack Router + Vite + Nitro）',
+            badge: '类型安全 · 显式 RPC',
+            badgeClass: 'badge-ssr',
+            why: 'TanStack Start 把路由路径、动态参数和 URL Search Params 全链路纳入 TypeScript 编译期校验，并用 createServerFn 显式划定服务端 RPC 边界（搭配 TanStack Query 管理客户端缓存），彻底告别“这段代码到底跑在服务端还是客户端”的黑盒困惑，且底层 Nitro 引擎天然跨平台部署。',
+            runnerUp: '若团队更看重国内企业招聘池规模与默认 RSC 减包能力，Next.js 是稳妥备选；若偏爱原生 HTML 表单渐进增强，可选 React Router v7。',
+            caveat: '面试官会追问“TanStack 下载量高，那 Start 的生产成熟度如何？”——要精准区分 TanStack Query/Table/Router 的成熟生态与相对年轻的 TanStack Start 元框架，并说明它不以默认全员 RSC 为核心路线。',
+          };
+        }
+
+        if (s.priority === 'portable') {
+          return {
+            primary: 'React Router v7（Framework Mode / 原 Remix）',
+            badge: 'Web 标准 · 无锁定',
+            badgeClass: 'badge-ssr',
+            why: '在 React 生态中如果明确反感云厂商绑定和隐式缓存黑盒，React Router v7 以原生 Request/Response/FormData 为核心，用 loader/action 实现嵌套路由并行取数与渐进增强，运行在 Node、Bun 或 Cloudflare Workers 都很纯粹。',
+            runnerUp: 'Next.js 拥有更大的第三方模板与 RSC 生态；如果团队已重度依赖 Vercel，Next.js 的一站式体验更省心。',
+            caveat: '面试官会追问“相比 Next.js App Router，React Router v7 在减少客户端 JS 体积上有什么取舍？”——要指出它更依赖清晰的数据分界与路由级代码分割，而不像 Next.js 那样默认全面推行 RSC 范式。',
+          };
+        }
+
+        // Default React full-stack (ecosystem or perf with React)
+        return {
+          primary: 'Next.js App Router（RSC + Streaming SSR + ISR）',
+          badge: 'React 全栈标杆',
+          badgeClass: 'badge-ssr',
+          why: '动态电商与全栈产品既要首屏 SEO，又要控制客户端 JS 体积。Next.js 用默认 RSC 把重数据/重依赖留在服务端，配合 Suspense 流式渲染与 ISR，同时拥有全行业最庞大的 React 招聘池与第三方生态。',
+          runnerUp: '若团队反感 RSC 与隐式缓存复杂度、或希望从现有 React Router SPA 平滑升级 SSR，React Router v7（原 Remix）是非常稳健的替代方案。',
+          caveat: '面试官会追问“团队写 App Router 最容易踩什么坑？”——核心是 RSC 与 Client Component 边界划错（把大依赖拖进客户端）、混淆缓存失效时机，以及脱离 Vercel 自托管时的缓存与部署适配。',
+        };
+      },
+    });
+
+    // Mount Lesson 2 Retrieval Practice Quiz
+    // All 4 options per question are strictly 20 Chinese characters, correct indices: C(2), A(0), D(3), B(1).
+    window.CourseQuiz.mount(document.getElementById('lesson2-quiz'), [
+      {
+        question: '1. 某跨境内容营销官网 90% 是静态图文与 SEO 落地页，仅底部有一个交互式价格计算器，团队希望彻底压低移动端 JS 体积并消除整页水合阻塞。最契合该架构目标的框架机制是？',
+        options: [
+          '借助纯前端框架延迟加载全部静态文本与图片',
+          '借助服务端同步模板在每次访问时重新编译包',
+          '借助孤岛架构默认零脚本并仅对局部组件水合',
+          '借助传统单页路由将全部样式写入浏览器缓存',
+        ],
+        correctIndex: 2,
+        explanation: '这正是 Astro 孤岛架构（Islands Architecture）的黄金场景：页面主体编译为纯静态零 JS HTML，仅给底部的价格计算器加上 client:visible，用户滚到时才局部水合，从根源避开整页水合阻塞。',
+      },
+      {
+        question: '2. 团队主栈是 Vue 3，要做一个包含公开官网（要极致 SEO）、资讯频道（希望后台静默刷新缓存）和内部管理后台（只需纯前端渲染）的统一项目，且后续可能从 Node 迁到 Cloudflare。选 Nuxt 的核心底气来自？',
+        options: [
+          '内置引擎支持按路由混合渲染并无缝切换平台',
+          '内置编译器可自动把全部页面转为纯静态图片',
+          '内置数据库可直接替代后端微服务与消息队列',
+          '内置插件可彻底绕过浏览器解析与样式表渲染',
+        ],
+        correctIndex: 0,
+        explanation: 'Nuxt 底层由 Nitro 引擎驱动：一方面支持在 nuxt.config.ts 中用 routeRules 按路由精细混搭 prerender / swr / ssr: false，另一方面能以统一产物适配 Node、Serverless 与 Cloudflare Workers。',
+      },
+      {
+        question: '3. 面试官问：“同样在 React 生态里，Next.js App Router 和 React Router v7（原 Remix）最核心的设计理念分歧是什么？”最准确的回答是？',
+        options: [
+          '前者只支持静态导出而后者只能跑在边缘节点',
+          '前者完全禁止客户端状态而后者无法做服务端',
+          '前者放弃文件路由约定而后者不支持异步取数',
+          '前者围绕服务端组件而后者强调原生渐进增强',
+        ],
+        correctIndex: 3,
+        explanation: 'Next.js App Router 的核心是以 React Server Components（RSC）为默认模型并自动编排 SSG/ISR/动态 SSR；而合并了 Remix 的 React Router v7 坚持 Web 标准（Request/FormData）与 loader/action 原生表单渐进增强，平台更中立。',
+      },
+      {
+        question: '4. 一家 20 人规模的国内互联网团队准备立项高迭代电商全栈项目，目前全员写 React，老板要求“半年内快速招人扩编且第三方组件库现成可用”。为何通常不首选 SvelteKit？',
+        options: [
+          '该框架不支持服务端渲染且无法对接任意云商',
+          '该框架在国内招聘供给与现成组件生态体量小',
+          '该框架只能生成单页应用无法输出完整网页码',
+          '该框架运行时体积远大于传统虚拟节点框架包',
+        ],
+        correctIndex: 1,
+        explanation: '技术选型永远不只是比框架性能参数。SvelteKit 在编译期体积、SSR 与多平台 Adapters 上技术极优秀，但面对“快速招人扩编 + 现成生态”的组织约束时，招聘供给与生态体量远不如 React（Next.js / RR7）或 Vue（Nuxt）。',
+      },
+      {
+        question: '5. 面试官追问：“TanStack 最近很火，你们新立项的 React 全栈项目为什么考虑用 TanStack Start 而不是 Next.js？”最切中架构差异的回答是？',
+        options: [
+          '前者内置数据库引擎无需额外接入任何存储层',
+          '前者路由参数全类型安全且服务端边界更显式',
+          '前者完全移除客户端脚本不再执行任何水合步',
+          '前者仅允许部署在单一云厂商从而省去配置项',
+        ],
+        correctIndex: 1,
+        explanation: 'TanStack Start 基于 TanStack Router + Vite + Nitro，核心优势是连路由路径与 URL Search Params 都具备端到端 TypeScript 类型安全，并通过 createServerFn 显式声明服务端 RPC 边界（而非 Next.js App Router 的隐式默认 RSC 与复杂缓存），同时通过 Nitro 实现跨平台无锁定部署。',
+      },
+    ]);
+  </script>
+</body>
+</html>
