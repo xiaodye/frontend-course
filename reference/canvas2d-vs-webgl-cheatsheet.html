@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Canvas 2D vs WebGL 与 iPad 笔记迁 Web 速查表 — 前端核心原理课程</title>
+  <link rel="stylesheet" href="../assets/course.css" />
+  <script src="../assets/theme.js"></script>
+</head>
+<body>
+  <div class="page">
+    <nav class="course-nav">
+      <span class="brand">前端核心原理 · 互动课程</span>
+      <div class="nav-links">
+        <a href="../index.html">课程首页</a>
+        <a href="../lessons/0005-canvas2d-vs-webgl-and-ios-migration.html">第 5 课：Canvas 2D vs WebGL</a>
+        <a href="./canvas2d-vs-webgl-cheatsheet.html" class="active">渲染引擎速查表</a>
+        <a href="./glossary.html">术语表</a>
+      </div>
+    </nav>
+
+    <header class="doc-header">
+      <p class="kicker">Reference · One-Page Cheat Sheet</p>
+      <h1>Canvas 2D vs WebGL 渲染引擎与 iPad 笔记迁 Web 速查表</h1>
+      <p class="subtitle">浓缩第 5 课核心：一页纸掌握 WebGL 2D 本质、离屏纹理混用、主流 2D 引擎选型、无限画布 3 大拐点与 iOS 笔记迁 Web 技术清单。</p>
+      <div class="meta-strip">
+        <span>关联课时：<a href="../lessons/0005-canvas2d-vs-webgl-and-ios-migration.html">第 5 课</a></span>
+        <span>术语定义见：<a href="./glossary.html">术语表</a></span>
+      </div>
+    </header>
+
+    <section>
+      <h2>一、一句话破除误区与混用规律</h2>
+      <div class="callout">
+        <p><strong>WebGL 不是 3D 专属，而是底层 GPU 光栅化接口</strong>（正交投影 + <code>z</code> 图层序 = 超高速 2D 引擎）。同一 <code>&lt;canvas&gt;</code> 元素上下文互斥（<code>2d</code> 与 <code>webgl2</code> 二选一），但大型 2D 应用最常用的联手方式是：<strong>WebGL 主渲染 + 离屏 Canvas 2D 画汉字/PDF 再 <code>gl.texImage2D()</code> 上传为 GPU 纹理 + DOM 浮层接管输入法</strong>。</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>二、主流 Web 2D 图形引擎快速对照</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 19%;">方案 / 引擎</th>
+              <th style="width: 17%;">底层后端</th>
+              <th style="width: 34%;">最适用场景</th>
+              <th style="width: 30%;">核心代价 / 边界</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>原生 Canvas 2D</strong><br /><span style="font-size:0.78rem; color:var(--ink-muted);">Excalidraw 路线</span></td>
+              <td>Canvas 2D</td>
+              <td>分页 PDF 批注、常规钢笔/荧光笔、轻中量无限画布（靠双画布 + 离屏位图/瓦片缓存 + 视口裁剪）</td>
+              <td>无自定义 GPU 笔刷着色器；全景看万级笔迹需靠分块瓦片缓解</td>
+            </tr>
+            <tr>
+              <td><strong>Konva.js / Fabric.js</strong></td>
+              <td>Canvas 2D</td>
+              <td>常规图形标注、海报/轻白板编辑器（内置选中缩放控制点与事件命中）</td>
+              <td>万级手写路径场景下高层对象内存开销偏大</td>
+            </tr>
+            <tr>
+              <td><strong>PixiJS v8</strong></td>
+              <td>WebGPU / WebGL</td>
+              <td>重度无限画布（万级笔迹缩放 + 大量高清贴图 Mipmap）与仿真颗粒/水彩着色器笔刷</td>
+              <td>矢量路径需三角化（<code>earcut</code>）；需手动管理 GPU 纹理生命周期防泄漏</td>
+            </tr>
+            <tr>
+              <td><strong>CanvasKit (Skia)</strong></td>
+              <td>WASM → WebGL</td>
+              <td>要求与客户端/Flutter 像素级一致的全能 2D 矢量与排版引擎</td>
+              <td>数 MB 首屏 WASM 体积；iPad/移动端浏览器内存压力大</td>
+            </tr>
+            <tr>
+              <td><strong>Three.js / Babylon.js</strong></td>
+              <td>WebGL / WebGPU</td>
+              <td><strong>3D 场景 / 数字孪生</strong>（对比项，纯 2D 手写笔记一般不选）</td>
+              <td>自带大量用不上的 3D 相机、光照与网格抽象</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>三、纯 Canvas 2D 升级 WebGL 的三大真实拐点</h2>
+      <ol>
+        <li><strong>Zoom Out 看全景万级笔迹：</strong>缩小后视口裁剪失效，Canvas 2D 单帧循环上万次绘制掉帧（先试 512×512 瓦片缓存，仍不够再上 WebGL 批处理）。</li>
+        <li><strong>铺满几十张高清图 / PDF 频繁缩放旋转：</strong>WebGL 原生 GPU 纹理 + <strong>Mipmap</strong> 缩放比 Canvas 2D 反复 <code>drawImage</code> 流畅且省内存得多。</li>
+        <li><strong>仿真艺术笔刷：</strong>铅笔噪点颗粒、水彩边缘晕染、湿画混色必须依赖 <strong>Fragment Shader</strong>。</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>四、iPad 原生手写笔记（如自由笔记）迁 Web 纯技术清单</h2>
+      <ul>
+        <li><strong>先解耦两个苹果私有绑定：</strong>① <code>PencilKit</code>（<code>PKDrawing</code>）→ 通过 <code>PKStrokePath</code> 抽离为跨端通用点集协议；② <code>iCloud / CloudKit</code> → 改为<strong>按页分片（Page-Level Sharding）</strong>同步 + <strong>SHA-256 内容哈希</strong>对象存储托管大 PDF/录音。</li>
+        <li><strong>两条跨端技术路线：</strong>① <em>独立 TS Web 引擎</em>（最快落地，可单独把笔迹数学拟合抽成几十 KB 的 Rust WASM 共享）；② <em>Rust/C++ 共享核心 WASM + 双端薄渲染层</em>（几何/擦除/合并逻辑 100% 一致）。</li>
+        <li><strong>招牌学习功能标准建模：</strong>
+          <ul>
+            <li><strong>超大 PDF：</strong><code>PDF.js</code>（Worker 线程）+ 虚拟滚动（仅挂可见 2～3 页防 OOM）+ 混合模式/滤镜黑夜反色。</li>
+            <li><strong>记忆胶带：</strong>独立 <code>TapeElement</code> 矢量图元（带 <code>revealed</code> 状态），不与笔迹像素合并。</li>
+            <li><strong>同步录音回溯：</strong><code>MediaRecorder</code> 分片流式写入本地 <strong>OPFS</strong>，落笔记录 <code>{ audioId, startOffsetMs }</code>，回放按时间轴驱动高亮重演。</li>
+          </ul>
+        </li>
+      </ul>
+    </section>
+
+    <div class="teacher-note no-print">
+      <strong>打印提示：</strong>按下 <code>Cmd + P</code> 可直接导出清晰白底黑字 PDF 速查单页。回到 <a href="../lessons/0005-canvas2d-vs-webgl-and-ios-migration.html">第 5 课使用选型沙盘与完成自测</a>。
+    </div>
+  </div>
+</body>
+</html>

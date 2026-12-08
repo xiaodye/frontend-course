@@ -16,6 +16,8 @@
         <a href="./csr-vs-ssr-cheatsheet.html">CSR/SSR 速查</a>
         <a href="./ssr-frameworks-cheatsheet.html">SSR 框架速查</a>
         <a href="./micro-frontends-cheatsheet.html">微前端速查</a>
+        <a href="./web-handwriting-notes-cheatsheet.html">手写笔记速查</a>
+        <a href="./canvas2d-vs-webgl-cheatsheet.html">2D/WebGL 速查</a>
         <a href="./glossary.html" class="active">术语表</a>
       </div>
     </nav>
@@ -144,10 +146,62 @@
         <div class="glossary-term">多区架构 <span class="en">Multi-Zones</span></div>
         <p>海外主流（以 Next.js / Vercel 为代表）的大型前端拆分方式：在同一域名下通过反向代理或边缘路由重写（Rewrites），将不同 URL 路径前缀（如 <code>/blog</code>、<code>/dashboard</code>）路由至各自独立构建与部署的完整应用，规避客户端运行时拼装的性能与沙箱开销。<sup class="cite"><a href="https://nextjs.org/docs/app/guides/multi-zones" target="_blank" rel="noopener">[nextjs.org]</a></sup></p>
       </div>
+
+      <h2>模块三 · 前端系统设计（Web 手写笔记与插件架构）</h2>
+
+      <div class="glossary-item" id="pointer-events">
+        <div class="glossary-term">指针事件 <span class="en">Pointer Events</span></div>
+        <p>W3C 统一鼠标、触控手指与触控笔（Apple Pencil / Surface Pen）的浏览器输入标准，提供 <code>pointerType</code>（用于区分 <code>'pen'</code> 与 <code>'touch'</code> 实现防掌压）、<code>pressure</code> 压感及 <code>tiltX</code>/<code>tiltY</code>/<code>altitudeAngle</code> 笔倾角元数据。<sup class="cite"><a href="https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events" target="_blank" rel="noopener">[MDN]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="coalesced-predicted-events">
+        <div class="glossary-term">合并事件与预测事件 <span class="en">Coalesced &amp; Predicted Events</span></div>
+        <p><code>PointerEvent.getCoalescedEvents()</code> 用于取回被浏览器按屏幕刷新率合并的高频原始采样点，防止快速手写产生锯齿折线；<code>getPredictedEvents()</code> 返回基于当前轨迹预测的未来 1～2 帧笔尖位置，临时绘制于活跃层可显著降低视觉跟手延迟（Safari 18.2+ 原生支持）。<sup class="cite"><a href="https://developer.mozilla.org/en-US/docs/Web/API/PointerEvent/getCoalescedEvents" target="_blank" rel="noopener">[MDN]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="spatial-index">
+        <div class="glossary-term">空间索引（R-Tree） <span class="en">Spatial Index (R-Tree)</span></div>
+        <p>以图形对象的轴对齐包围盒（AABB）构建的层次化空间检索树（如前端常用库 <code>rbush</code>）。在手写笔记与无限画布中，用于在 <code>O(log N)</code> 时间内完成视口裁剪（Viewport Culling）与橡皮擦/套索的毫秒级命中测试，避免全量遍历万级笔迹。</p>
+      </div>
+
+      <div class="glossary-item" id="local-first">
+        <div class="glossary-term">本地优先软件 <span class="en">Local-First Software</span></div>
+        <p>由 Ink &amp; Switch 提出的现代应用架构范式：将用户本地设备视为第一真相源，所有读写优先在本地 0ms 完成、天然离线可用，网络仅作为后台增量同步与多端协作通道。<sup class="cite"><a href="https://www.inkandswitch.com/local-first/" target="_blank" rel="noopener">[Ink &amp; Switch]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="crdt">
+        <div class="glossary-term">无冲突复制数据类型 <span class="en">CRDT (Conflict-free Replicated Data Type)</span></div>
+        <p>一种满足交换律、结合律与幂等律的分布式数据结构（如 Yjs、Automerge），允许多个离线设备独立修改同一文档并在重新联网后按数学确定性自动合并且无需中心服务器仲裁。手写笔记场景应以抽稀后的“整条不可变笔迹”而非单个坐标点作为存储粒度。<sup class="cite"><a href="https://docs.yjs.dev/" target="_blank" rel="noopener">[Yjs]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="opfs">
+        <div class="glossary-term">私有源文件系统 <span class="en">OPFS (Origin Private File System)</span></div>
+        <p>浏览器为每个源（Origin）提供的私有高性能沙箱文件系统（<code>navigator.storage.getDirectory()</code>），绕过用户文件弹窗与 IndexedDB 大对象序列化瓶颈，且在 Dedicated Web Worker 中支持 <code>FileSystemSyncAccessHandle</code> 同步流式读写，适合托管大体积 PDF、音频与 SQLite WASM 数据库。<sup class="cite"><a href="https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system" target="_blank" rel="noopener">[MDN]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="webgl-2d">
+        <div class="glossary-term">WebGL 2D 渲染 <span class="en">WebGL for 2D Graphics</span></div>
+        <p>WebGL 并非 3D 专属引擎，而是底层 GPU 光栅化管线接口；通过正交投影（Orthographic Projection）将 <code>(x, y)</code> 映射到平面、以 <code>z</code> 表示图层先后，即可作为超高吞吐的 2D 图形引擎（如 Figma、PixiJS、Mapbox），胜任万级图元批处理与片元着色器笔刷。<sup class="cite"><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API" target="_blank" rel="noopener">[MDN]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="offscreen-texture">
+        <div class="glossary-term">离屏画布纹理上传 <span class="en">Offscreen Canvas 2D to WebGL Texture</span></div>
+        <p>由于单个 <code>&lt;canvas&gt;</code> 的 2D 与 WebGL 上下文互斥且 WebGL 不擅长复杂文字/PDF 排版，大型 2D 应用常在内存中用离屏 Canvas 2D 绘制汉字或 PDF 页，再通过 <code>gl.texImage2D()</code> 上传为 GPU 纹理交由 WebGL 高速缩放与混合。<sup class="cite"><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/texImage2D" target="_blank" rel="noopener">[MDN]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="bitmap-tile-cache">
+        <div class="glossary-term">元素位图缓存与分块瓦片缓存 <span class="en">Element Bitmap Cache &amp; Tile Cache</span></div>
+        <p>在 Canvas 2D 无限画布中避免每帧重算复杂矢量路径的核心优化手段：Excalidraw 将单个手绘元素预渲染至离屏位图缓存（缩放平移直接 <code>drawImage</code>）；重度手写画布则按固定尺寸（如 512×512）切分静态瓦片，仅重绘被修改的脏瓦片。<sup class="cite"><a href="https://github.com/excalidraw/excalidraw" target="_blank" rel="noopener">[Excalidraw]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="page-sharding">
+        <div class="glossary-term">按页分片文档模型 <span class="en">Page-Level Sharding</span></div>
+        <p>将超长手写/PDF 笔记本拆分为轻量目录索引（<code>Notebook</code>）与按页独立的子文档（<code>Page</code>），仅按需加载与同步当前可见页及其相邻页的笔迹增量，防止数百页教材一次性常驻内存导致浏览器 OOM 或同步包爆炸。</p>
+      </div>
     </section>
 
     <div class="teacher-note no-print">
-      <strong>复习建议：</strong>面试前可以遮住中文解释，只看英文术语（TTFB / Hydration / HTML Entry / JS Sandbox / Shadow DOM / Module Federation / Multi-Zones），用 1～2 句话口述定义与工程取舍。返回 <a href="../index.html">课程首页</a>、<a href="./csr-vs-ssr-cheatsheet.html">渲染速查表</a> 或 <a href="./micro-frontends-cheatsheet.html">微前端速查表</a>。
+      <strong>复习建议：</strong>面试前可以遮住中文解释，只看英文术语（TTFB / Hydration / HTML Entry / JS Sandbox / Pointer Events / Local-First / CRDT / OPFS / WebGL 2D / Tile Cache），用 1～2 句话口述定义与工程取舍。返回 <a href="../index.html">课程首页</a>、<a href="./web-handwriting-notes-cheatsheet.html">手写笔记速查表</a> 或 <a href="./canvas2d-vs-webgl-cheatsheet.html">2D/WebGL 速查表</a>。
     </div>
   </div>
 </body>

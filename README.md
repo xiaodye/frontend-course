@@ -5,7 +5,7 @@
 ## 特性
 
 - **纯静态、零构建依赖**：原生 HTML + CSS + JavaScript，打开本地文件或直接部署到静态托管即可运行。
-- **互动机制模拟**：内置请求生命周期步进模拟器（CSR vs SSR）、SSR 框架选型决策沙盘、微前端隔离实验室（iframe / qiankun / micro-app / wujie 故障注入）及即时反馈自测题。
+- **互动机制模拟**：内置请求生命周期步进模拟器（CSR vs SSR）、SSR 框架选型决策沙盘、微前端隔离实验室（iframe / qiankun / micro-app / wujie 故障注入）、Web 手写笔记架构实验室（压感笔迹 / 分层画布压测 / 微内核插件热插拔）及即时反馈自测题。
 - **白天 / 夜间双主题**：默认跟随系统外观自动切换（`prefers-color-scheme`），支持右上角一键在「跟随系统 / 白天 / 夜间」间切换并持久记忆。
 - **打印优化**：所有参考速查页与术语表均内置 `@media print` 样式，夜间模式下打印仍自动切换为清晰的白底黑字。
 
@@ -20,15 +20,20 @@ frontend-course/
 │   ├── rendering-sim.js                          # 渲染请求生命周期交互模拟器
 │   ├── decision-lab.js                           # SSR 框架技术选型决策沙盘
 │   ├── mfe-sandbox-sim.js                        # 微前端隔离实验室（故障注入对比组件）
+│   ├── ink-arch-lab.js                           # Web 手写笔记架构实验室（笔迹/分层/插件演示）
 │   └── quiz.js                                   # 检索练习自测题组件
 ├── lessons/
 │   ├── 0001-csr-vs-ssr-request-lifecycle.html    # 第 1 课：CSR 与 SSR 的本质区别
 │   ├── 0002-ssr-frameworks-and-selection.html    # 第 2 课：常见 SSR 框架对比与技术选型
-│   └── 0003-micro-frontends-china-ecosystem.html # 第 3 课：国内微前端生态全景与三条隔离路线
+│   ├── 0003-micro-frontends-china-ecosystem.html # 第 3 课：国内微前端生态全景与三条隔离路线
+│   ├── 0004-web-handwriting-note-architecture.html # 第 4 课：类 iPad 手写体验 Web 笔记软件系统设计
+│   └── 0005-canvas2d-vs-webgl-and-ios-migration.html # 第 5 课：Canvas 2D vs WebGL 渲染引擎与 iOS 迁 Web 技术拆解
 ├── reference/
 │   ├── csr-vs-ssr-cheatsheet.html                # CSR vs SSR 面试速查表
 │   ├── ssr-frameworks-cheatsheet.html            # 主流 SSR 框架对比与选型速查表
 │   ├── micro-frontends-cheatsheet.html           # 国内微前端生态选型速查表
+│   ├── web-handwriting-notes-cheatsheet.html     # Web 手写笔记软件系统设计速查表
+│   ├── canvas2d-vs-webgl-cheatsheet.html         # Canvas 2D vs WebGL 与迁 Web 速查表
 │   └── glossary.html                             # 全课程统一术语表
 ├── learning-records/                             # 学习进度与关键认知记录（Markdown）
 ├── MISSION.md                                    # 课程核心目标与范围
@@ -49,9 +54,15 @@ frontend-course/
 - [ ] **规划中**：JS 沙箱与样式隔离底层手写拆解（Snapshot / Proxy / Shadow DOM / iframe 劫持）
 - [ ] **规划中**：微前端路由调度、主子通信、保活与 Module Federation 2.0 实战选型
 
+### 模块三 · 前端系统设计实战（复杂应用架构）
+- [x] **Lesson 0004**：从零架构一款类 iPad 手写体验的 Web 笔记软件（含真实手写引擎实验室、500 笔迹分层压测、微内核插件热插拔与 4 道系统设计诊断题）
+- [x] **Lesson 0005**：Canvas 2D 与 WebGL 的本质分工——2D 引擎选型、Excalidraw 缓存机制与 iPad 原生笔记迁 Web 技术拆解（含 2D/跨端选型决策沙盘与 4 道诊断题）
+- [ ] **规划中**：矢量笔迹核心算法与分块瓦片渲染实战（压感轮廓 / 512×512 瓦片 / WebGL 纹理）
+- [ ] **规划中**：Local-First 离线同步协议与插件沙箱工程实现（Yjs 按页分片 + OPFS + QuickJS/Worker）
+
 ### 后续规划模块
-- **模块三 · 浏览器渲染管线与网络缓存**
-- **模块四 · JavaScript 运行时与前端框架底层**
+- **模块四 · 浏览器渲染管线与网络缓存**
+- **模块五 · JavaScript 运行时与前端框架底层**
 
 ## 本地预览
 

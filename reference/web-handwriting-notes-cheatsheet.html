@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web 手写笔记软件系统设计速查表 — 前端核心原理课程</title>
+  <link rel="stylesheet" href="../assets/course.css" />
+  <script src="../assets/theme.js"></script>
+</head>
+<body>
+  <div class="page">
+    <nav class="course-nav">
+      <span class="brand">前端核心原理 · 互动课程</span>
+      <div class="nav-links">
+        <a href="../index.html">课程首页</a>
+        <a href="../lessons/0004-web-handwriting-note-architecture.html">第 4 课：Web 手写笔记架构</a>
+        <a href="./web-handwriting-notes-cheatsheet.html" class="active">手写笔记速查表</a>
+        <a href="./glossary.html">术语表</a>
+      </div>
+    </nav>
+
+    <header class="doc-header">
+      <p class="kicker">Reference · One-Page System Design Cheat Sheet</p>
+      <h1>Web 手写笔记软件（iPad 类体验）系统设计速查表</h1>
+      <p class="subtitle">浓缩第 4 课全景框架：一页纸掌握输入渲染选型、五层架构、Local-First + CRDT 存储避坑与微内核插件沙箱取舍。</p>
+      <div class="meta-strip">
+        <span>关联课时：<a href="../lessons/0004-web-handwriting-note-architecture.html">第 4 课</a></span>
+        <span>术语定义见：<a href="./glossary.html">术语表</a></span>
+      </div>
+    </header>
+
+    <section>
+      <h2>一、一句话本质定位</h2>
+      <div class="callout">
+        <p><strong>iPad 级 Web 手写笔记 = 低延迟矢量图形引擎 + 离线优先文档数据库 + PDF 批注容器 + 微内核插件平台。</strong>设计全程围绕四个硬约束展开：<strong>跟手延迟（Input-to-Photon）</strong>、<strong>万级笔迹吞吐</strong>、<strong>断网零延迟与多端无冲突同步</strong>、<strong>第三方扩展安全与热路径性能平衡</strong>。</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>二、核心技术选型速查矩阵</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 19%;">架构维度</th>
+              <th style="width: 31%;">首版推荐方案（MVP → 生产）</th>
+              <th style="width: 26%;">进阶演进路线（超大规模）</th>
+              <th style="width: 24%;">绝对避坑点</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>输入与笔迹管线</strong></td>
+              <td><a href="./glossary.html#pointer-events">Pointer Events</a> + <code>touch-action: none</code> + <code>getCoalescedEvents()</code> + 压感轮廓平滑（<code>perfect-freehand</code>）+ RDP 抽稀</td>
+              <td>叠加 <code>getPredictedEvents()</code> 预测笔尖 + <code>altitudeAngle / azimuthAngle</code> 侧锋阴影</td>
+              <td>混用 <code>mouse/touch</code> 事件、不做 <code>pen</code> 防掌压、直接 <code>lineTo</code> 画等宽折线</td>
+            </tr>
+            <tr>
+              <td><strong>渲染引擎</strong></td>
+              <td><strong>多层 Canvas 2D</strong>（纸张/PDF + 静态缓存 + 活跃层 + 交互覆层）+ DOM 悬浮工具栏/文本框</td>
+              <td>抽象 <code>Renderer</code> 接口演进至 <strong>WebGL / WebGPU</strong>（复杂笔刷与无限画布）或 Skia CanvasKit WASM</td>
+              <td>用 SVG/DOM 渲染万级笔迹；或单层 Canvas 每次落笔全量重绘全部路径</td>
+            </tr>
+            <tr>
+              <td><strong>空间查询与命中</strong></td>
+              <td><strong>R-Tree 空间索引</strong>（如 <code>rbush</code>）存每条笔迹 AABB 包围盒，实现 <code>O(log N)</code> 视口裁剪与橡皮/套索命中</td>
+              <td>分块瓦片缓存（Tile Pyramid）+ 多级 LOD 缩放降采样</td>
+              <td>橡皮擦移动时 <code>O(N)</code> 遍历页面全部数万条笔迹的每一个采样点</td>
+            </tr>
+            <tr>
+              <td><strong>离线数据与同步</strong></td>
+              <td><a href="./glossary.html#local-first">Local-First</a>：<strong>Yjs CRDT</strong> + <strong>IndexedDB</strong>（增量/索引）+ <strong>OPFS</strong>（大 PDF/图片/音频）+ WebSocket Relay + S3/R2</td>
+              <td>OPFS + <strong>SQLite WASM</strong> 本地全文检索（手写 OCR 索引）+ 端到端加密（E2EE）</td>
+              <td>把每个高频采样坐标建独立 CRDT 节点（元数据爆炸）；把百 MB PDF 塞进 IndexedDB</td>
+            </tr>
+            <tr>
+              <td><strong>插件与安全隔离</strong></td>
+              <td><strong>微内核分层模式</strong>：Tool/Element/Processor/UI Slot/Importer 五类扩展点；热路径走宿主受控声明式扩展</td>
+              <td>第三方开放市场插件跑在 <strong>Web Worker / QuickJS WASM + 独立 UI iframe</strong>（类 Figma 双运行时）+ 权限清单</td>
+              <td>在云端 Web 产品里照搬 Obsidian 零沙箱直连宿主 DOM；或让 120fps 笔刷每帧跨 <code>postMessage</code> 通信</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>三、面试高频反杀追问速答</h2>
+      <ul>
+        <li><strong>追问 1：“CRDT（Yjs）用于手写笔记时，笔迹数据怎么建模才不会内存爆炸？”</strong><br />
+          答：切忌逐点建模！一条笔画包含上百个采样点，书写过程中只在内存活跃层绘制（需要多人实时看别人运笔走不落盘的 <code>Awareness</code> 临时广播）；抬笔后经 RDP 算法抽稀，将整条笔迹编码为<strong>不可变原子对象（Immutable Stroke）</strong>一次性写入 <code>Y.Map</code>，同时配套 CRDT <code>UndoManager</code> 保证只撤销自己的操作。</li>
+        <li><strong>追问 2：“为什么推荐 IndexedDB 和 OPFS 混用，而不是全塞进 IndexedDB？”</strong><br />
+          答：IndexedDB 擅长结构化索引与 Yjs 小体积二进制增量读写，但存放几十上百 MB 的教材 PDF 或课堂录音时会触发明显的结构化克隆与序列化开销；<strong>OPFS（Origin Private File System）</strong>提供私有高性能文件句柄，在 Web Worker 内更支持 <code>FileSystemSyncAccessHandle</code> 同步流式读写，非常适合托管大附件与 SQLite WASM 数据库文件。</li>
+        <li><strong>追问 3：“为什么不能像 Figma 那样把所有插件（包括自定义笔刷）都放进 QuickJS 沙箱？”</strong><br />
+          答：Figma 的 QuickJS WASM + UI iframe 模式以安全为第一优先级，逻辑与视图间通过异步 <code>postMessage</code> 通信；但手写笔刷在 120Hz iPad 屏幕上每帧预算只有 8.3ms，高频坐标跨沙箱序列化会立刻引入肉眼可见的跟手延迟。因此必须分层：<strong>高频笔刷走宿主受控的参数/着色器声明，低频重业务插件（OCR、AI、导入导出）进沙箱隔离</strong>。</li>
+      </ul>
+    </section>
+
+    <div class="teacher-note no-print">
+      <strong>打印提示：</strong>按下 <code>Cmd + P</code> 可直接打印或另存为 PDF 作为系统设计面试前速览单页。回到 <a href="../lessons/0004-web-handwriting-note-architecture.html">第 4 课体验手写引擎实验室与自测题</a>。
+    </div>
+  </div>
+</body>
+</html>

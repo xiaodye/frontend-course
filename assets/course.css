@@ -1440,6 +1440,249 @@ a.lesson-card:hover {
   border-color: var(--border-hairline);
 }
 
+/* ==========================================================================
+   Reusable Architecture Stack Diagram (System Design Lessons)
+   ========================================================================== */
+.arch-stack {
+  display: grid;
+  gap: 0.65rem;
+  margin: 1.4rem 0;
+}
+
+.arch-layer {
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--accent-ssr);
+  border-radius: var(--radius);
+  padding: 0.8rem 1rem;
+}
+
+.arch-layer.layer-input {
+  border-left-color: var(--accent-csr);
+}
+
+.arch-layer.layer-engine {
+  border-left-color: var(--accent-ssr);
+}
+
+.arch-layer.layer-data {
+  border-left-color: var(--accent-ok);
+}
+
+.arch-layer.layer-plugin {
+  border-left-color: var(--accent-warn);
+}
+
+.arch-layer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.arch-layer-title {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 0.98rem;
+  color: var(--ink-primary);
+}
+
+.arch-layer-tag {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.arch-layer-desc {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ink-secondary);
+  line-height: 1.55;
+}
+
+/* ==========================================================================
+   Interactive Component 5: Handwriting Note Architecture Lab
+   ========================================================================== */
+.ink-lab {
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 1.15rem;
+  margin: 1.5rem 0;
+}
+
+.ink-lab-toolbar {
+  display: grid;
+  gap: 0.85rem;
+  padding-bottom: 0.95rem;
+  margin-bottom: 0.95rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.ink-lab-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.ink-lab-label {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  margin-right: 0.25rem;
+  min-width: 7.4rem;
+}
+
+.ink-btn {
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 0.32rem 0.68rem;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.ink-btn:hover {
+  border-color: var(--ink-primary);
+  color: var(--ink-primary);
+}
+
+.ink-btn.active {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  border-color: var(--btn-primary-bg);
+  font-weight: 600;
+}
+
+.ink-btn.plugin-on {
+  background: var(--accent-ok-soft);
+  color: var(--accent-ok);
+  border-color: var(--accent-ok-border);
+  font-weight: 600;
+}
+
+.ink-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  padding: 0.26rem 0.56rem;
+  border-radius: 4px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  cursor: pointer;
+  user-select: none;
+}
+
+.ink-check input {
+  accent-color: var(--accent-ssr);
+  margin: 0;
+}
+
+.ink-stage-wrap {
+  position: relative;
+  width: 100%;
+  height: 320px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--bg-paper);
+  overflow: hidden;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.ink-stage-wrap canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.ink-stage-hint {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  padding: 0.16rem 0.48rem;
+  border-radius: 3px;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.ink-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 0.55rem;
+  margin-top: 0.85rem;
+}
+
+.ink-metric {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: 4px;
+  padding: 0.5rem 0.65rem;
+}
+
+.ink-metric-k {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+  margin-bottom: 0.15rem;
+}
+
+.ink-metric-v {
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.ink-metric-v.accent-ok {
+  color: var(--accent-ok);
+}
+
+.ink-metric-v.accent-csr {
+  color: var(--accent-csr);
+}
+
+.ink-log {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.78rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--ink-secondary);
+  line-height: 1.55;
+  max-height: 92px;
+  overflow-y: auto;
+}
+
+.ink-log-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ink-log-line strong {
+  color: var(--accent-ssr);
+}
+
 /* Print Styles for Reference Documents */
 @media print {
   :root,

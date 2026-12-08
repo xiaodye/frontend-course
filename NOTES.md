@@ -8,6 +8,7 @@
 - **Prior Knowledge**: 会用 React / Vue 写 SPA，未深入做过 SSR。
 - **Topic Preferences**:
   - **微前端专题**：明确要求立足**国内大厂生态**（qiankun / micro-app / wujie / Garfish / Module Federation）展开，并直面“为什么国内微前端框架百花齐放，而国外实际采用率偏低”这一生态差异，拒绝脱离语境照搬国外教程。
+  - **系统设计与手写笔记专题**：聚焦**纯技术选型、图形渲染引擎原理、数据结构与跨端协议设计**，不掺杂商业运营/推广增长类非技术内容。
 - **Module Roadmap** (按学习进度动态演进，新增课时同步更新 `index.html`):
   - **模块一 · Web 渲染架构**（进行中）
     1. `0001-csr-vs-ssr-request-lifecycle.html`: CSR vs SSR 的本质差异——请求时间线与取舍（已发布）
@@ -18,5 +19,10 @@
     1. `0003-micro-frontends-china-ecosystem.html`: 国内微前端全景——为什么国内框架百花齐放，以及底层三条隔离路线（已发布）
     2. 规划中：JS 沙箱与样式隔离底层手写拆解（Snapshot / Proxy / Shadow DOM / iframe 劫持）
     3. 规划中：微前端路由调度、主子通信、保活与 Module Federation 2.0 工程选型
-  - **模块三 · 浏览器原理与网络性能**（待展开：关键渲染路径、HTTP 缓存、Core Web Vitals）
-  - **模块四 · JS 运行时与框架底层**（待展开：Event Loop、React Fiber / Vue 响应式）
+  - **模块三 · 前端系统设计实战（复杂应用架构）**（进行中）
+    1. `0004-web-handwriting-note-architecture.html`: 从零架构一款类 iPad 手写体验的 Web 笔记软件（技术选型、五层架构、Local-First/CRDT/OPFS 与微内核插件系统，已发布）
+    2. `0005-canvas2d-vs-webgl-and-ios-migration.html`: Canvas 2D 与 WebGL 的本质分工：2D 引擎选型、Excalidraw 缓存机制与 iPad 原生笔记迁 Web 技术拆解（已发布）
+    3. 规划中：矢量笔迹核心算法与分块瓦片渲染实战（压感轮廓 / 512×512 瓦片 / WebGL 纹理）
+    4. 规划中：Local-First 离线同步协议与插件沙箱工程实现（Yjs 按页分片 + OPFS + QuickJS/Worker）
+  - **模块四 · 浏览器原理与网络性能**（待展开：关键渲染路径、HTTP 缓存、Core Web Vitals）
+  - **模块五 · JS 运行时与框架底层**（待展开：Event Loop、React Fiber / Vue 响应式）
