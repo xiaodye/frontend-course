@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>术语表 — Web 渲染架构课程</title>
+  <link rel="stylesheet" href="../assets/course.css" />
+  <script src="../assets/theme.js"></script>
+</head>
+<body>
+  <div class="page">
+    <nav class="course-nav">
+      <span class="brand">前端核心原理 · 互动课程</span>
+      <div class="nav-links">
+        <a href="../index.html">课程首页</a>
+        <a href="../lessons/0001-csr-vs-ssr-request-lifecycle.html">第 1 课：CSR vs SSR</a>
+        <a href="./csr-vs-ssr-cheatsheet.html">面试速查表</a>
+        <a href="./glossary.html" class="active">术语表</a>
+      </div>
+    </nav>
+
+    <header class="doc-header">
+      <p class="kicker">Reference · Glossary</p>
+      <h1>核心术语表</h1>
+      <p class="subtitle">本课程所有课时统一遵循以下术语定义与英文原文，面试表达请保持口径一致。</p>
+      <div class="meta-strip">
+        <span>可打印参考页</span>
+        <span>适用范围：全课程</span>
+      </div>
+    </header>
+
+    <section>
+      <div class="glossary-item" id="csr">
+        <div class="glossary-term">客户端渲染 <span class="en">CSR (Client-Side Rendering)</span></div>
+        <p>服务端仅返回极简的空壳 HTML（如 <code>&lt;div id="root"&gt;&lt;/div&gt;</code>）与 JavaScript 脚本链接；浏览器下载并执行 JS 后，由客户端发起数据请求并在浏览器中动态构建 DOM。传统 React/Vue SPA 属于典型 CSR。<sup class="cite"><a href="https://web.dev/articles/rendering-on-the-web" target="_blank" rel="noopener">[web.dev]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="ssr">
+        <div class="glossary-term">服务端渲染 <span class="en">SSR (Server-Side Rendering)</span></div>
+        <p>每次请求到达时，服务端实时获取数据、执行组件树逻辑（如 React 的 <code>renderToString</code>）生成包含完整内容的 HTML 字符串并返回浏览器；浏览器立即可绘制首屏内容，随后再通过客户端 JS 接管交互。<sup class="cite"><a href="https://react.dev/reference/react-dom/server/renderToString" target="_blank" rel="noopener">[react.dev]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="ttfb">
+        <div class="glossary-term">首字节时间 <span class="en">TTFB (Time to First Byte)</span></div>
+        <p>从浏览器发起 HTTP 请求到收到服务端响应第一个字节所耗费的时间。纯 CSR 返回静态空壳 HTML（可直出 CDN），TTFB 通常极短；传统 SSR 需等服务端查库、拼装并渲染整棵组件树，因此 TTFB 往往更长。<sup class="cite"><a href="https://web.dev/articles/rendering-on-the-web" target="_blank" rel="noopener">[web.dev]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="fcp">
+        <div class="glossary-term">首次内容绘制 <span class="en">FCP (First Contentful Paint)</span></div>
+        <p>浏览器首次在屏幕上绘制出任何真实 DOM 内容（文本、图片、非空白 Canvas/SVG）的时间点，代表用户“第一次看见页面有东西了”。SSR 的核心优势之一就是大幅提前 FCP。<sup class="cite"><a href="https://web.dev/articles/rendering-on-the-web" target="_blank" rel="noopener">[web.dev]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="tti">
+        <div class="glossary-term">可交互时间 <span class="en">TTI (Time to Interactive)</span></div>
+        <p>页面不仅已绘制出内容，且主线程足够空闲、事件监听器已就绪、能够稳定响应用户输入（点击、输入）的时间点。注意：SSR 的 FCP 早，但 TTI 仍需等待客户端 JS 下载、解析与水合完成。<sup class="cite"><a href="https://web.dev/articles/rendering-on-the-web" target="_blank" rel="noopener">[web.dev]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="hydration">
+        <div class="glossary-term">水合 / 注水 <span class="en">Hydration</span></div>
+        <p>在 SSR 场景下，浏览器拿到服务端渲染好的静态 HTML 后，下载并执行客户端框架代码（如 React <code>hydrateRoot</code>），在不重建既有 DOM 节点的前提下，将组件状态、事件监听器与内存中的虚拟树挂载到已有 DOM 上的过程。<sup class="cite"><a href="https://react.dev/reference/react-dom/client/hydrateRoot" target="_blank" rel="noopener">[react.dev]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="uncanny-valley">
+        <div class="glossary-term">交互恐怖谷 <span class="en">Uncanny Valley</span></div>
+        <p>指 SSR + 水合架构中常见的“视觉就绪但功能未就绪”的割裂窗口期：FCP 已达成，页面看起来已经完全加载，但此时主线程正忙于解析 JS 或执行水合（TTI 尚未达成），导致用户点击按钮毫无反应。<sup class="cite"><a href="https://web.dev/articles/rendering-on-the-web" target="_blank" rel="noopener">[web.dev]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="hydration-mismatch">
+        <div class="glossary-term">水合不匹配 <span class="en">Hydration Mismatch</span></div>
+        <p>客户端首次渲染得到的 UI 结构或内容与服务端生成的 HTML 不一致（常见原因：在渲染路径中直接调用 <code>Math.random()</code>、<code>new Date()</code> 或读取 <code>window</code>），导致框架报错并被迫丢弃复用、重新修补 DOM。<sup class="cite"><a href="https://react.dev/reference/react-dom/client/hydrateRoot" target="_blank" rel="noopener">[react.dev]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="two-wave-indexing">
+        <div class="glossary-term">两阶段索引 <span class="en">Two-Wave Indexing</span></div>
+        <p>Google 搜索引擎处理含大量 JS 网页的机制：第一波先抓取原始 HTML 并立刻提取其中的文本与链接；若页面依赖 CSR 渲染，则需进入渲染队列，等待无头 Chromium 执行 JS 后才进行第二波索引，存在延迟与超时丢内容风险。<sup class="cite"><a href="https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics" target="_blank" rel="noopener">[Google Search Central]</a></sup></p>
+      </div>
+
+      <div class="glossary-item" id="isomorphic">
+        <div class="glossary-term">同构代码 <span class="en">Isomorphic / Universal Code</span></div>
+        <p>同一套前端组件与路由代码既能在 Node.js/Edge 服务端运行，也能在浏览器客户端运行。同构带来开发约束：不能在组件顶层直接访问 <code>window</code>、<code>document</code> 或 <code>localStorage</code>，并需防范服务端跨请求状态污染。<sup class="cite"><a href="https://vuejs.org/guide/scaling-up/ssr.html" target="_blank" rel="noopener">[vuejs.org]</a></sup></p>
+      </div>
+    </section>
+
+    <div class="teacher-note no-print">
+      <strong>复习建议：</strong>面试前可以遮住中文解释，只看英文缩写（TTFB / FCP / TTI / Hydration / Two-Wave Indexing），用 1～2 句话口述定义与因果关系。返回 <a href="../lessons/0001-csr-vs-ssr-request-lifecycle.html">第 1 课</a> 或 <a href="./csr-vs-ssr-cheatsheet.html">面试速查表</a>。
+    </div>
+  </div>
+</body>
+</html>

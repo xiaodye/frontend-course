@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSR vs SSR 面试速查表 — Web 渲染架构课程</title>
+  <link rel="stylesheet" href="../assets/course.css" />
+  <script src="../assets/theme.js"></script>
+</head>
+<body>
+  <div class="page">
+    <nav class="course-nav">
+      <span class="brand">前端核心原理 · 互动课程</span>
+      <div class="nav-links">
+        <a href="../index.html">课程首页</a>
+        <a href="../lessons/0001-csr-vs-ssr-request-lifecycle.html">第 1 课：CSR vs SSR</a>
+        <a href="./csr-vs-ssr-cheatsheet.html" class="active">面试速查表</a>
+        <a href="./glossary.html">术语表</a>
+      </div>
+    </nav>
+
+    <header class="doc-header">
+      <p class="kicker">Reference · One-Page Cheat Sheet</p>
+      <h1>CSR vs SSR 面试速查表</h1>
+      <p class="subtitle">浓缩第 1 课核心结论：用“谁组装 HTML、何时可见、何时可点、代价谁扛”四条主线回答所有选型追问。</p>
+      <div class="meta-strip">
+        <span>关联课时：<a href="../lessons/0001-csr-vs-ssr-request-lifecycle.html">第 1 课</a></span>
+        <span>术语定义见：<a href="./glossary.html">术语表</a></span>
+      </div>
+    </header>
+
+    <section>
+      <h2>一、一句话本质差异</h2>
+      <div class="callout">
+        <p><strong>核心分水岭在于“首屏 HTML 在哪里生成”：</strong><span class="badge badge-csr">CSR</span> 下发空壳 HTML，把数据拉取与 DOM 拼装交给用户浏览器（省服务器，但用户先看白屏）；<span class="badge badge-ssr">SSR</span> 在服务端按请求实时生成完整 HTML 下发（用户更快看到内容、爬虫即抓即得，但服务端扛算力，且客户端仍需水合后才能交互）。</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>二、六大维度精准对比</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 17%;">维度</th>
+              <th style="width: 41%;"><span class="badge badge-csr">CSR</span> 客户端渲染</th>
+              <th style="width: 42%;"><span class="badge badge-ssr">SSR</span> 服务端渲染</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>HTML 产物</strong></td>
+              <td>极简空壳（如 <code>&lt;div id="root"&gt;</code> + JS 引用），可完全静态化并推上 CDN。</td>
+              <td>包含真实首屏文本与结构的完整 HTML，每次请求动态执行组件树生成。</td>
+            </tr>
+            <tr>
+              <td><strong>TTFB（首字节）</strong></td>
+              <td><strong>极快</strong>：CDN 就近返回静态文件，几乎无服务端计算延迟。</td>
+              <td><strong>较慢</strong>：服务端必须先拉取接口/查库，再同步序列化 HTML，才发出首字节。</td>
+            </tr>
+            <tr>
+              <td><strong>FCP（首屏可见）</strong></td>
+              <td><strong>较慢</strong>：必须等 JS 下载 → 解析 → 执行 → 往往还要再发一次 API 请求后才绘出内容。</td>
+              <td><strong>较快</strong>：浏览器收到 HTML 即可边解析边绘制，不阻塞在 JS 执行之后。</td>
+            </tr>
+            <tr>
+              <td><strong>TTI（可交互）</strong></td>
+              <td>与内容出现基本同步（看见即能点），但总等待时间受弱网与低端机 JS 执行拖累。</td>
+              <td>存在<strong>恐怖谷（Uncanny Valley）</strong>：画面已显示，但需等 JS 下载并执行 <a href="./glossary.html#hydration">Hydration</a> 后点击才生效。</td>
+            </tr>
+            <tr>
+              <td><strong>SEO 表现</strong></td>
+              <td>脆弱：依赖搜索引擎的<a href="./glossary.html#two-wave-indexing">两阶段索引</a>（渲染队列延迟、超时风险、社交分享卡片抓不到动态 Meta）。</td>
+              <td>原生友好：原始 HTML 响应即包含完整正文、标题、链接与 OpenGraph Meta 标签。</td>
+            </tr>
+            <tr>
+              <td><strong>成本与复杂度</strong></td>
+              <td>部署极简（对象存储 + CDN），算力免费转嫁给用户设备；前后端彻底解耦。</td>
+              <td>需常驻 Node/Edge 算力，高并发下 CPU/内存压力大；必须遵守<a href="./glossary.html#isomorphic">同构代码</a>约束并配置缓存策略。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>三、面试高频反杀追问速答</h2>
+      <ul>
+        <li><strong>追问 1：“所以 SSR 一定比 CSR 更快吗？”</strong><br />
+          答：<strong>不一定，必须拆指标说。</strong>SSR 通常赢在 <strong>FCP</strong>（更快看到内容），但传统同步 SSR 往往输在 <strong>TTFB</strong>（服务端要等数据与渲染），且 <strong>TTI</strong> 并不一定比 CSR 早（因为客户端同样要下载并执行整包 JS 完成水合，甚至还多出序列化内联数据的体积）。</li>
+        <li><strong>追问 2：“Google 爬虫不是已经能跑 JS 了吗，CSR 真的会影响 SEO 吗？”</strong><br />
+          答：Googlebot 确实能用无头 Chromium 渲染 JS，但它走的是<strong>抓取 → 进渲染队列 → 渲染索引</strong>的异步流程（两阶段索引），受抓取预算、排队延迟和脚本超时影响；此外部分其他搜索引擎与微信/Slack 等社交分享抓取器根本不执行 JS。</li>
+        <li><strong>追问 3：“那我所有项目都上 SSR 不就好了？”</strong><br />
+          答：Vue 官方文档专门提醒过要反问“是否真的需要 SSR”。像登录后的 B 端管理后台、内部 SaaS、强交互在线工具既不需要 SEO，又高度个性化难以共享缓存，强上 SSR 只会白白增加服务器账单、同构心智负担和水合排障成本。</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>四、一句话选型决策树</h2>
+      <ul>
+        <li><strong>公开内容 + 强 SEO + 重首屏留存</strong>（电商商品页、新闻、社区、营销落地页）→ 优先 <strong>SSR</strong>（或内容变化慢时用 <strong>SSG/ISR</strong>）。</li>
+        <li><strong>登录态私密应用 + 无 SEO 需求 + 复杂状态交互</strong>（后台管理系统、Figma/在线文档、内部仪表盘）→ 优先 <strong>CSR</strong>，简单且省钱。</li>
+      </ul>
+    </section>
+
+    <div class="teacher-note no-print">
+      <strong>打印提示：</strong>按下 <code>Cmd + P</code> 可直接打印或另存为 PDF 作为面试前 3 分钟速览单页。回到 <a href="../lessons/0001-csr-vs-ssr-request-lifecycle.html">第 1 课继续练习</a>。
+    </div>
+  </div>
+</body>
+</html>

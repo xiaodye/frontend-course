@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第 1 课：CSR 与 SSR 的本质区别 — Web 渲染架构课程</title>
+  <link rel="stylesheet" href="../assets/course.css" />
+  <script src="../assets/theme.js"></script>
+</head>
+<body>
+  <div class="page">
+    <nav class="course-nav">
+      <span class="brand">前端核心原理 · 互动课程</span>
+      <div class="nav-links">
+        <a href="../index.html">课程首页</a>
+        <a href="./0001-csr-vs-ssr-request-lifecycle.html" class="active">第 1 课：CSR vs SSR</a>
+        <a href="../reference/csr-vs-ssr-cheatsheet.html">面试速查表</a>
+        <a href="../reference/glossary.html">术语表</a>
+      </div>
+    </nav>
+
+    <header class="doc-header">
+      <p class="kicker">Lesson 0001 · Request Lifecycle &amp; Trade-offs</p>
+      <h1>服务端渲染与客户端渲染的本质区别</h1>
+      <p class="subtitle">不背“首屏快、SEO 好”的空洞口诀——从你熟悉的 SPA 出发，逐毫秒追踪一条请求的时间线，彻底讲透原理与工程取舍。</p>
+      <div class="meta-strip">
+        <span>预计耗时：6～8 分钟</span>
+        <span>前置基础：写过 React / Vue SPA</span>
+        <span>本课收获：用指标与机制接住面试官的连续追问</span>
+      </div>
+    </header>
+
+    <div class="callout">
+      <p class="callout-title">本课目标（对齐你的面试 Mission）</p>
+      <p>学完这一课，你将能在 60 秒内把 <a href="../reference/glossary.html#csr">CSR</a> 和 <a href="../reference/glossary.html#ssr">SSR</a> 的核心差异拆成<strong>请求时间线（TTFB / FCP / TTI）</strong>、<strong>搜索引擎索引机制</strong>与<strong>服务端工程成本</strong>三条主线，并能当场反驳“SSR 一定比 CSR 更快”这一经典面试陷阱。</p>
+    </div>
+
+    <!-- Section 1: Grounded in prior knowledge -->
+    <section>
+      <h2>一、从你写过的 SPA 说起：分水岭究竟在哪？</h2>
+      <p>你已经用 React 或 Vue 写过单页应用（SPA）。回想一下打包后的 <code>index.html</code> 长什么样——里面几乎没有业务内容，只有一个空容器 <code>&lt;div id="root"&gt;&lt;/div&gt;</code> 和一行 <code>&lt;script src="/bundle.js"&gt;</code>。</p>
+      <p>这就是标准的 <span class="badge badge-csr">CSR</span>（客户端渲染）：服务端只负责把静态文件送出去，<strong>真正请求业务数据、拼装 DOM、把像素画到屏幕上的工作，全都在用户的浏览器里完成</strong>。<sup class="cite"><a href="#ref-1">[1]</a></sup></p>
+      <p>而 <span class="badge badge-ssr">SSR</span>（服务端渲染）改变的是<strong>“首屏 HTML 在哪里生成”</strong>：每次用户请求页面时，服务端先自己拉取所需数据，在 Node.js / Edge 运行时里把你的 React/Vue 组件树执行一遍（例如 React 的 <code>renderToString</code>），吐出一段已经填满真实文案和结构的 HTML 字符串直接发给浏览器。<sup class="cite"><a href="#ref-2">[2]</a></sup></p>
+      <p>关键转折点在这里：<strong>SSR 并不是“不需要客户端 JS 了”</strong>。服务端吐出来的只是一张“静态快照”——按钮画出来了，但上面还没有绑定任何 <code>onClick</code> 事件或组件状态。浏览器收到 HTML 后，仍然要下载并运行客户端 JS，执行一次 <a href="../reference/glossary.html#hydration">水合（Hydration）</a>（例如 React 的 <code>hydrateRoot</code>），把事件和交互能力“接管”到已有 DOM 上。<sup class="cite"><a href="#ref-3">[3]</a></sup></p>
+    </section>
+
+    <!-- Section 2: Interactive Lifecycle Simulator -->
+    <section>
+      <h2>二、动手步进：同一条商品页请求的时间线对比</h2>
+      <p>光看概念容易产生“懂了”的错觉。下面是一次模拟的电商商品页访问。请分别切换 <strong>CSR</strong> 与 <strong>SSR</strong>，逐步点击“下一步”，重点观察右侧模拟浏览器与下方三个指标（<a href="../reference/glossary.html#ttfb">TTFB</a>、<a href="../reference/glossary.html#fcp">FCP</a>、<a href="../reference/glossary.html#tti">TTI</a>）何时点亮。</p>
+      <p><strong>特别体验：</strong>切到 <strong>SSR 第 3 步</strong>时，试着点击模拟浏览器里的“加入购物车”按钮，亲手感受一下什么叫“看得见却点不动”。</p>
+
+      <div id="lifecycle-sim" class="sim-panel"></div>
+    </section>
+
+    <!-- Section 3: Three Counter-Intuitive Interview Truths -->
+    <section>
+      <h2>三、面试官最爱深挖的三个“反直觉真相”</h2>
+
+      <h3>1. 性能真相：SSR 赢在 FCP，但常输在 TTFB，且存在“恐怖谷”</h3>
+      <p>在 Google Chrome 团队的经典文章 <em>Rendering on the Web</em> 中，作者明确指出不能笼统地说“SSR 更快”，必须把时间线拆成三个指标来看：<sup class="cite"><a href="#ref-1">[1]</a></sup></p>
+      <ul>
+        <li><strong>TTFB（首字节时间）：CSR 往往更快。</strong>CSR 的空壳 <code>index.html</code> 是纯静态文件，可以直接放 CDN 边缘节点，几十毫秒就吐出首字节；而传统同步 SSR 每次请求都要等服务端查数据库、调上游接口、再同步把整棵组件树渲染成字符串，才能发出第一个字节。<sup class="cite"><a href="#ref-1">[1]</a></sup><sup class="cite"><a href="#ref-2">[2]</a></sup></li>
+        <li><strong>FCP（首次内容绘制）：SSR 明显更快。</strong>浏览器只要拿到带内容的 HTML，不需要等庞大的 JS Bundle 下载解析完毕，就能立刻把文字与布局画出来，大幅缩短白屏时间。<sup class="cite"><a href="#ref-1">[1]</a></sup></li>
+        <li><strong>TTI（可交互时间）：SSR 存在“<a href="../reference/glossary.html#uncanny-valley">交互恐怖谷（Uncanny Valley）</a>”。</strong>画面虽早早出现，但客户端仍需下载、解析并执行同构 JS 完成水合。在 FCP 到 TTI 之间这段空白期，用户看见按钮却点不动，体验反而令人困惑。<sup class="cite"><a href="#ref-1">[1]</a></sup></li>
+      </ul>
+
+      <h3>2. SEO 真相：不是“爬虫看不懂 CSR”，而是“两阶段索引的延迟与风险”</h3>
+      <p>如果你在面试里只说“CSR 爬虫抓不到”，资深面试官往往会反问：“Googlebot 不是早就支持执行 JavaScript 了吗？”</p>
+      <p>按照 Google Search Central 官方文档，准确机制是<strong>抓取 → 渲染队列 → 索引</strong>（常称为<a href="../reference/glossary.html#two-wave-indexing">两阶段索引</a>）：<sup class="cite"><a href="#ref-4">[4]</a></sup></p>
+      <ul>
+        <li><strong>第一波（抓取原始 HTML）：</strong>爬虫拿到 SSR 的 HTML 当场就能提取正文、标题和链接；拿到 CSR 的空壳 HTML 则几乎什么都看不到，只能把它扔进渲染队列排队。</li>
+        <li><strong>第二波（无头 Chromium 执行 JS）：</strong>排队等待算力可能耗时数秒甚至数天；一旦脚本报错、接口超时或资源被 <code>robots.txt</code> 拦截，页面就会漏收。此外，微信/Slack/Twitter 等社交平台的链接预览卡片抓取器通常<strong>根本不执行 JS</strong>，CSR 动态改写的 Meta 标签会失效。<sup class="cite"><a href="#ref-4">[4]</a></sup></li>
+      </ul>
+
+      <h3>3. 工程真相：SSR 把算力和复杂度从“用户设备”搬回了“你的服务器”</h3>
+      <p>Vue 官方 SSR 指南专门列出了采用 SSR 必须付出的三大真实代价：<sup class="cite"><a href="#ref-5">[5]</a></sup></p>
+      <ul>
+        <li><strong>服务端 CPU 与账单压力：</strong>CSR 可以把静态包丢在廉价对象存储 + CDN 上，渲染算力由成千上万用户的设备免费承担；SSR 每来一个请求都要消耗你的 Node/Edge 服务器 CPU 与内存，高并发时必须设计多层缓存与水平扩容。<sup class="cite"><a href="#ref-5">[5]</a></sup></li>
+        <li><strong>同构代码约束：</strong>同一份组件代码要同时在服务端和浏览器里跑，不能在顶层直接用 <code>window</code> / <code>document</code> / <code>localStorage</code>，还要小心服务端单例引发的跨用户状态污染。<sup class="cite"><a href="#ref-5">[5]</a></sup></li>
+        <li><strong>部署与排查复杂度：</strong>不再是纯静态托管，需要维护服务端运行时、双端构建产物与水合一致性问题。因此对于登录后的 B 端管理后台或强交互内部工具，<strong>选 CSR 往往是更理性、更省钱的架构决策</strong>。<sup class="cite"><a href="#ref-5">[5]</a></sup></li>
+      </ul>
+
+      <div class="callout callout-ssr">
+        <p class="callout-title">速查浓缩版</p>
+        <p>完整对比表与选型决策树已沉淀至 <a href="../reference/csr-vs-ssr-cheatsheet.html">CSR vs SSR 面试速查表</a>，面试前 3 分钟可直接打印或快速翻看。</p>
+      </div>
+    </section>
+
+    <!-- Section 4: Retrieval Practice Quiz -->
+    <section>
+      <h2>四、检索练习：4 道面试级机制诊断题</h2>
+      <p>合上刚才的结论，靠大脑主动提取来判断下面 4 个真实面试场景。选完立刻出解析，帮你把“听懂了”变成“考场上调得出来”。</p>
+      <div id="lesson-quiz" class="quiz-container"></div>
+    </section>
+
+    <!-- Section 5: Active Recall Interview Drill -->
+    <section>
+      <h2>五、60 秒面试口述演练（主动输出）</h2>
+      <div class="recall-box">
+        <p style="margin-bottom: 0.4rem;"><strong>模拟面试官提问：</strong>“能讲讲服务端渲染和客户端渲染的核心区别吗？如果让你做一个新项目，你会怎么选？”</p>
+        <p style="font-size: 0.86rem; color: var(--ink-secondary); margin-bottom: 0.5rem;">先不要展开参考要点，试着在下方写出你的 3～4 句回答提纲（哪怕只有关键词，也比直接看答案记忆更牢）：</p>
+        <textarea placeholder="写下你的回答结构（例如：1. 本质分水岭… 2. 性能指标拆解… 3. SEO 与成本取舍… 4. 场景选型…）"></textarea>
+        <details>
+          <summary>写完后展开：对照资深面试官的 4 项评分要点</summary>
+          <div class="recall-rubric">
+            <ol style="margin-bottom: 0;">
+              <li><strong>点明本质分水岭：</strong>首屏 HTML 在服务端动态生成还是在浏览器由 JS 组装；并补充 SSR 仍需客户端 <em>Hydration</em> 接管交互。</li>
+              <li><strong>拆解性能指标而非笼统说快慢：</strong>点出 SSR 优在 <strong>FCP</strong>，但可能拉高 <strong>TTFB</strong>，且在 FCP 与 <strong>TTI</strong> 之间存在 <em>Uncanny Valley</em>（看得见点不动）。</li>
+              <li><strong>精准描述 SEO 差异：</strong>承认主流爬虫可执行 JS，但强调 CSR 受<strong>两阶段索引</strong>队列延迟、超时及社交卡片抓取器不跑 JS 的限制。</li>
+              <li><strong>落回业务与成本取舍：</strong>指出 SSR 的服务端算力与同构复杂度；给出明确选型边界（公开流量/电商/资讯优先 SSR 或 SSG，登录后 B 端后台/复杂交互工具优先 CSR）。</li>
+            </ol>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- Section 6: Primary Source -->
+    <section>
+      <h2>六、推荐一手精读</h2>
+      <div class="source-card">
+        <p style="margin: 0 0 0.45rem;"><strong>核心原文：</strong><a href="https://web.dev/articles/rendering-on-the-web" target="_blank" rel="noopener">Rendering on the Web — Jason Miller &amp; Addy Osmani (web.dev)</a></p>
+        <p style="margin: 0; font-size: 0.92rem; color: var(--ink-secondary);">这是前端渲染架构领域最经典的一手参考文章。建议今天只需要精读其中的 <strong>Terminology（TTFB/FCP/TTI）</strong>、<strong>Server Rendering</strong> 和 <strong>Client-Side Rendering</strong> 三小节（约 10 分钟），其余如 Streaming / Progressive Hydration 我们会在后续课时逐步展开。</p>
+      </div>
+    </section>
+
+    <!-- Teacher Reminder & Next Step -->
+    <div class="teacher-note">
+      <p style="margin: 0 0 0.45rem;"><strong>随时向你的 AI 老师追问：</strong>如果上面任何一处机制（比如为什么 TTFB 会变慢、水合到底在干什么、或你想拿手头的项目做模拟面试追问）还有哪怕一点模糊，<strong>直接回到对话里问我</strong>。</p>
+      <p style="margin: 0; font-size: 0.88rem; color: var(--ink-secondary);">完成自测后，你可以把第 4 节做错的题或第 5 节写下的回答发给我点评——确认扎实后，我们再进入<strong>第 2 课：水合（Hydration）底层机制与 Hydration Mismatch 实战排障</strong>。</p>
+    </div>
+
+    <!-- Footnotes / Citations -->
+    <footer class="footnotes">
+      <strong>参考与引用</strong>
+      <ol>
+        <li id="ref-1">Jason Miller &amp; Addy Osmani, <a href="https://web.dev/articles/rendering-on-the-web" target="_blank" rel="noopener"><em>Rendering on the Web</em></a>, web.dev — TTFB/FCP/TTI 指标定义、CSR vs SSR 对比与 Rehydration 恐怖谷分析。</li>
+        <li id="ref-2">React Official Docs, <a href="https://react.dev/reference/react-dom/server/renderToString" target="_blank" rel="noopener"><code>renderToString</code></a>, react.dev — 服务端同步将 React 组件树渲染为 HTML 字符串的工作机制与局限。</li>
+        <li id="ref-3">React Official Docs, <a href="https://react.dev/reference/react-dom/client/hydrateRoot" target="_blank" rel="noopener"><code>hydrateRoot</code></a>, react.dev — 客户端复用服务端 DOM 并绑定事件监听器的水合过程。</li>
+        <li id="ref-4">Google Search Central, <a href="https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics" target="_blank" rel="noopener"><em>Understand the JavaScript SEO basics</em></a> — 爬虫抓取、无头 Chromium 渲染队列与索引流程。</li>
+        <li id="ref-5">Vue.js Official Guide, <a href="https://vuejs.org/guide/scaling-up/ssr.html" target="_blank" rel="noopener"><em>Server-Side Rendering (SSR)</em></a> — SSR 的开发心智约束、部署复杂度、服务器算力负载与选型建议。</li>
+      </ol>
+    </footer>
+  </div>
+
+  <script src="../assets/rendering-sim.js"></script>
+  <script src="../assets/quiz.js"></script>
+  <script>
+    // Mount Lesson 1 Rendering Lifecycle Simulator
+    window.RenderingSim.mount(document.getElementById('lifecycle-sim'), {
+      modes: {
+        csr: {
+          label: 'CSR（客户端渲染 / SPA）',
+          steps: [
+            {
+              time: 'T = 40ms',
+              shortLabel: '收到空壳 HTML',
+              title: '第 1 步：CDN 秒回静态空壳 HTML',
+              server: 'CDN 边缘节点直接返回静态 index.html（仅含 <div id="root"> 和 script 标签），几乎零计算耗时。',
+              browser: '立刻收到首字节（TTFB 极快），但文档里没有任何商品文字，用户眼前的屏幕完全空白。',
+              screen: 'blank',
+              metrics: { TTFB: 'reached', FCP: 'pending', TTI: 'pending' },
+            },
+            {
+              time: 'T = 480ms',
+              shortLabel: '下载解析 JS',
+              title: '第 2 步：下载并解析庞大 JS Bundle',
+              server: '静态资源服务器 / CDN 传输压缩后的框架与应用代码（bundle.js）。',
+              browser: '主线程全力下载、解压、编译和执行 JS 代码。在框架启动挂载之前，屏幕持续白屏。',
+              screen: 'blank',
+              metrics: { TTFB: 'reached', FCP: 'pending', TTI: 'pending' },
+            },
+            {
+              time: 'T = 760ms',
+              shortLabel: '客户端拉 API',
+              title: '第 3 步：组件挂载后，由浏览器发起商品接口请求',
+              server: '后端 API 收到浏览器发来的 /api/item/42 请求，开始查库并拼装 JSON。',
+              browser: 'React/Vue 已跑起来，但手里还没有商品数据，此时最多只能画出一个 Loading 骨架屏。',
+              screen: 'loading',
+              metrics: { TTFB: 'reached', FCP: 'warn', TTI: 'pending' },
+            },
+            {
+              time: 'T = 1080ms',
+              shortLabel: '渲染且可交互',
+              title: '第 4 步：拿到 JSON，浏览器构建 DOM 并绑定事件',
+              server: '返回商品 JSON 数据，本次首屏加载服务端任务结束。',
+              browser: '客户端一次性生成真实商品 DOM 并绑好事件监听。真实内容可见（FCP）与可点击（TTI）几乎同时达成，但总等待偏长。',
+              screen: 'interactive',
+              metrics: { TTFB: 'reached', FCP: 'reached', TTI: 'reached' },
+            },
+          ],
+        },
+        ssr: {
+          label: 'SSR（服务端渲染）',
+          steps: [
+            {
+              time: 'T = 0~280ms',
+              shortLabel: '服务端取数渲染',
+              title: '第 1 步：服务端先查库，再执行组件树生成 HTML',
+              server: 'Node/Edge 服务器收到页面请求，先在内网调用商品接口，再运行 renderToString() 把组件树同步拼成完整 HTML。',
+              browser: '一直在等第一个字节到达——因此传统同步 SSR 的 TTFB 往往比静态 CSR 更慢。',
+              screen: 'blank',
+              metrics: { TTFB: 'warn', FCP: 'pending', TTI: 'pending' },
+            },
+            {
+              time: 'T = 320ms',
+              shortLabel: '完整 HTML 到达',
+              title: '第 2 步：浏览器收到带完整内容的 HTML 并立即绘制',
+              server: '已将包含商品标题、价格、按钮结构的 HTML 发回浏览器，并附带内联初始状态与客户端脚本链接。',
+              browser: '无需等 JS，解析 HTML 和 CSS 后立刻画出完整页面！FCP 大幅提前，爬虫此时也已拿到完整正文。',
+              screen: 'static',
+              metrics: { TTFB: 'reached', FCP: 'reached', TTI: 'pending' },
+            },
+            {
+              time: 'T = 320~980ms',
+              shortLabel: '下载 JS（恐怖谷）',
+              title: '第 3 步：页面已可见，但 JS 正在下载与水合（点按钮试试！）',
+              server: '静态资源服务器下发客户端同构 JS 包。',
+              browser: '这就是“交互恐怖谷（Uncanny Valley）”：画面已经像加载完一样，但主线程正忙于解析 JS 与执行 hydrateRoot，点击按钮毫无反应！',
+              screen: 'static',
+              metrics: { TTFB: 'reached', FCP: 'reached', TTI: 'warn' },
+            },
+            {
+              time: 'T = 1020ms',
+              shortLabel: '水合完成可交互',
+              title: '第 4 步：Hydration 完成，事件监听器正式接管 DOM',
+              server: '服务端空闲，后续站内跳转可交由前端路由无缝切换（SPA 化体验）。',
+              browser: '客户端框架复用已有 DOM 并挂好所有事件与状态，TTI 正式达成。现在点击右侧“加入购物车”就会立刻响应！',
+              screen: 'interactive',
+              metrics: { TTFB: 'reached', FCP: 'reached', TTI: 'reached' },
+            },
+          ],
+        },
+      },
+    });
+
+    // Mount Lesson 1 Retrieval Practice Quiz
+    // All 4 options per question are strictly 20 Chinese characters with zero formatting clues.
+    window.CourseQuiz.mount(document.getElementById('lesson-quiz'), [
+      {
+        question: '1. 某团队把高流量商品详情页从纯 CSR 改为传统同步 SSR 后，监控显示 FCP 明显提前，但 TTFB 却从 40ms 涨到了 320ms。最合理的根因解释是？',
+        options: [
+          '浏览器解析完整网页结构耗时远高于静态空壳',
+          '服务端须先拉取数据并渲染组件才能发出字节',
+          '客户端水合过程阻塞了首次网络请求建立连接',
+          '静态脚本体积翻倍拖慢了域名解析与握手速度',
+        ],
+        correctIndex: 1,
+        explanation: '纯 CSR 可由 CDN 直接秒回静态空壳 HTML，TTFB 极低；传统同步 SSR 必须等服务端完成上游数据请求并用 renderToString 拼出 HTML 后，才能发出响应的第一个字节，因此 TTFB 上升是常见且符合预期的代价。',
+      },
+      {
+        question: '2. 用户在弱网手机上打开一个 SSR 页面，0.6 秒就看到了商品图和“立即购买”按钮，但前 1.8 秒怎么点按钮都没反应。这种现象背后的准确机制是？',
+        options: [
+          '服务端漏传样式文件导致按钮处于禁用状态中',
+          '浏览器安全策略拦截了首屏两秒内的点击操作',
+          '服务端渲染结果尚未写完导致接口请求被挂起',
+          '网页结构已绘制但脚本尚未完成水合绑定事件',
+        ],
+        correctIndex: 3,
+        explanation: '这正是 web.dev 所称的“交互恐怖谷（Uncanny Valley）”：SSR 让 FCP 提前了，但静态 HTML 本身不含事件回调，必须等客户端 JS 下载、解析并执行 Hydration（如 hydrateRoot）后，TTI 才真正达成。',
+      },
+      {
+        question: '3. 面试官追问：“Google 爬虫已经内置无头浏览器能执行 JS，为什么公开内容站往往还是倾向于做 SSR 而不是纯 CSR？”最精准的专业回答是？',
+        options: [
+          '纯前端页面须进渲染队列存在延迟与漏抓风险',
+          '谷歌爬虫会直接拒收所有包含脚本标签的网页',
+          '服务端页面自带加密签名更容易获得排名加权',
+          '纯前端应用无法在浏览器中生成任何网页标题',
+        ],
+        correctIndex: 0,
+        explanation: '根据 Google Search Central 文档，CSR 页面在第一波抓取空壳 HTML 时看不到内容，必须进入渲染队列等待 Chromium 执行 JS（两阶段索引），面临延迟、抓取预算损耗与脚本超时风险，且社交分享抓取器往往不跑 JS。',
+      },
+      {
+        question: '4. 你负责设计一个仅供企业内部员工登录后使用的复杂数据分析后台，没有公网 SEO 需求，图表交互极重。结合架构成本，最合理的初始选型判断是？',
+        options: [
+          '必须全站采用服务端渲染以节省员工电脑内存',
+          '必须全站采用服务端渲染以彻底消除脚本体积',
+          '优先采用客户端渲染避免无谓算力与同构开销',
+          '优先采用客户端渲染因为后台无法在服务端跑',
+        ],
+        correctIndex: 2,
+        explanation: 'Vue 官方 SSR 指南强调先问“是否真的需要 SSR”。登录态内部后台无 SEO 需求且高度个性化、难以共享服务端缓存，采用 CSR 托管于静态存储/CDN，可大幅降低服务器算力成本、部署复杂度与同构心智负担。',
+      },
+    ]);
+  </script>
+</body>
+</html>
