@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>国内微前端生态选型速查表 — 前端核心原理课程</title>
+  <link rel="stylesheet" href="../assets/course.css" />
+  <script src="../assets/theme.js"></script>
+</head>
+<body>
+  <div class="page">
+    <nav class="course-nav">
+      <span class="brand">前端核心原理 · 互动课程</span>
+      <div class="nav-links">
+        <a href="../index.html">课程首页</a>
+        <a href="../lessons/0003-micro-frontends-china-ecosystem.html">第 3 课：国内微前端全景</a>
+        <a href="./micro-frontends-cheatsheet.html" class="active">微前端速查表</a>
+        <a href="./glossary.html">术语表</a>
+      </div>
+    </nav>
+
+    <header class="doc-header">
+      <p class="kicker">Reference · One-Page Cheat Sheet</p>
+      <h1>国内微前端生态与隔离路线速查表</h1>
+      <p class="subtitle">浓缩第 3 课核心框架：一页纸看清国内外差异、Why Not Iframe、国内五大方案底层机制与面试选型决策树。</p>
+      <div class="meta-strip">
+        <span>关联课时：<a href="../lessons/0003-micro-frontends-china-ecosystem.html">第 3 课</a></span>
+        <span>术语定义见：<a href="./glossary.html">术语表</a></span>
+      </div>
+    </header>
+
+    <section>
+      <h2>一、一句话本质与生态差异</h2>
+      <div class="callout">
+        <p><strong>微前端首先是组织架构解耦（多团队独立发版、异构老系统渐进升级），而不是炫技手段：</strong>国内超大型 B 端中后台历史包袱重、强求同一 SPA 内无刷新融合，因此催生了繁荣的浏览器运行时微前端框架；海外偏重 C 端首屏性能、SEO 与 RSC 架构，普遍首选 <strong>Monorepo + Multi-Zones（路由代理垂直拆分）</strong>，刻意规避客户端运行时拼装开销。</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>二、国内主流方案底层机制全景对比</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 17%;">代表方案</th>
+              <th style="width: 19%;">JS 隔离方式</th>
+              <th style="width: 21%;">CSS / DOM 承载</th>
+              <th style="width: 20%;">接入成本与 Vite 兼容</th>
+              <th style="width: 23%;">核心优势与典型坑点</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>原生 iframe</strong><br /><span style="font-size:0.78rem; color:var(--ink-muted);">基线对照</span></td>
+              <td>浏览器原生独立 Window</td>
+              <td>独立文档视口，天然硬隔离</td>
+              <td>零改造 · 天然兼容任意构建器</td>
+              <td>隔离满分；但死于<strong>弹窗受限、刷新丢路由、通信重、切页白屏</strong>（Why Not Iframe）。</td>
+            </tr>
+            <tr>
+              <td><strong>qiankun</strong><br /><span style="font-size:0.78rem; color:var(--ink-muted);">蚂蚁 · 同路线：字节 Garfish</span></td>
+              <td><code>ProxySandbox</code> 代理 <code>fakeWindow</code></td>
+              <td><a href="./glossary.html#html-entry">HTML Entry</a> 直挂主 DOM；可选 Scoped / Shadow DOM</td>
+              <td>需导出生命周期；传统版 Vite 需适配（3.0 演进原生 ESM）</td>
+              <td>生态最稳、案例最多；开启 Shadow DOM 时注意 <strong>body 弹窗样式逃逸</strong>。</td>
+            </tr>
+            <tr>
+              <td><strong>micro-app</strong><br /><span style="font-size:0.78rem; color:var(--ink-muted);">京东零售</span></td>
+              <td>默认 <code>with+Proxy</code>；1.0 可切 <code>iframe</code> 沙箱</td>
+              <td><code>&lt;micro-app&gt;</code> 自定义元素 + 模拟 Shadow DOM（前缀改写）</td>
+              <td>极低（子应用基本只需配 CORS）；iframe 模式友好支持 Vite</td>
+              <td>组件化写法自然、避开原生 Shadow DOM 破坏 React 事件代理的坑。</td>
+            </tr>
+            <tr>
+              <td><strong>wujie 无界</strong><br /><span style="font-size:0.78rem; color:var(--ink-muted);">腾讯</span></td>
+              <td>隐藏同源 <code>iframe</code> 原生运行</td>
+              <td>劫持 DOM 投影进主应用原生 <a href="./glossary.html#shadow-dom">Shadow DOM</a></td>
+              <td>极低 · 原生完美支持 Vite / ESM</td>
+              <td>兼得原生沙箱、全屏弹窗与应用级保活（alive）；需留意 Shadow DOM 字体/全局样式细节。</td>
+            </tr>
+            <tr>
+              <td><strong>Module Federation 2.0</strong><br /><span style="font-size:0.78rem; color:var(--ink-muted);">Webpack / Rspack / 字节联合维护</span></td>
+              <td><strong>无运行时沙箱</strong>（共享同一 Window）</td>
+              <td><strong>无内置样式隔离</strong>（需 CSS Modules / 约定前缀）</td>
+              <td>依赖 Webpack 5 / Rspack / Vite 插件配置</td>
+              <td>擅长<strong>跨仓共享模块/组件与自动 TS 类型同步</strong>，与运行时微前端是互补而非替代。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>三、面试高频反杀追问速答</h2>
+      <ul>
+        <li><strong>追问 1：“为什么国外好像很少听说 qiankun 这类框架？”</strong><br />
+          答：不是国外不做大型前端拆分，而是路线不同。国内超大规模 B 端中后台往往几十个团队混用 Vue/React/老 jQuery 且强求 SPA 内无缝切换；海外产品更重 C 端 Core Web Vitals、SEO 与 Next.js/RSC，更偏好用 <strong>Monorepo</strong> 共享代码 + <strong>Multi-Zones（边缘反向代理按路径切分独立应用）</strong>，把复杂度留在构建期与网关层，而不是浏览器运行时。</li>
+        <li><strong>追问 2：“qiankun 开启严格样式隔离（Shadow DOM）有什么坑？”</strong><br />
+          答：Ant Design / Element 等 UI 库的 Modal、Drawer、Tooltip 默认挂载在主应用的 <code>document.body</code> 上，脱离了子应用的 ShadowRoot 边界，导致子应用内部 CSS 照不到弹窗，引发“样式逃逸/丢失”。生产中通常改用 Scoped 前缀（<code>experimentalStyleIsolation</code>）+ 组件库 <code>prefixCls</code>，或重定向弹窗挂载容器（<code>getPopupContainer</code>）。</li>
+        <li><strong>追问 3：“无界 wujie 既然用了 iframe，为什么没有传统 iframe 的毛病？”</strong><br />
+          答：wujie 把 iframe 的职责拆开了——只拿一个隐藏同源 iframe 充当原生 JS 沙箱，而通过劫持 iframe 的 DOM 操作将真实视图投影到主应用的 Web Component（Shadow DOM）里，同时将子应用路由同步到主应用 URL 参数，因此既拿到了原生隔离与保活，又规避了弹窗被困和刷新丢路由。</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>四、一句话工程选型决策树</h2>
+      <ul>
+        <li><strong>团队小（&lt; 10 人）或技术栈统一</strong> → <strong>别上运行时微前端</strong>，直接用 <strong>Monorepo（pnpm workspace / Turborepo）</strong>，编译期类型安全且零运行时损耗。</li>
+        <li><strong>公开 C 端站点 / 强 SEO / Next.js 体系</strong> → 优先 <strong>Multi-Zones（Nginx / 边缘网关按路径拆分）</strong>。</li>
+        <li><strong>大型 B 端老系统整合（Webpack 为主、团队重稳定）</strong> → 优先 <strong>qiankun</strong>（社区排坑文档最全）。</li>
+        <li><strong>需低成本接入大量 Vite 子应用 / 强需求页面保活（Keep-Alive）</strong> → 优先评估 <strong>wujie（无界）</strong> 或 <strong>micro-app（iframe 沙箱模式）</strong>。</li>
+        <li><strong>跨仓库动态复用业务组件（同技术栈为主）</strong> → 优先 <strong>Module Federation 2.0</strong>（配 Rspack/Webpack 生态）。</li>
+      </ul>
+    </section>
+
+    <div class="teacher-note no-print">
+      <strong>打印提示：</strong>按下 <code>Cmd + P</code> 可直接打印或另存为 PDF 作为面试前 3 分钟速览单页。回到 <a href="../lessons/0003-micro-frontends-china-ecosystem.html">第 3 课继续实验与练习</a>。
+    </div>
+  </div>
+</body>
+</html>

@@ -13,7 +13,7 @@
       <span class="brand">前端核心原理 · 互动课程</span>
       <div class="nav-links">
         <a href="./index.html" class="active">课程首页</a>
-        <a href="./reference/csr-vs-ssr-cheatsheet.html">面试速查表</a>
+        <a href="#references">速查手册</a>
         <a href="./reference/glossary.html">术语表</a>
       </div>
     </nav>
@@ -23,22 +23,58 @@
       <h1>前端核心原理与面试体系</h1>
       <p class="subtitle">不背八股口诀——用交互模拟、权威一手文献与检索练习，把底层机制与真实工程取舍内化成考场上随口讲透的能力。</p>
       <div class="meta-strip">
-        <span>已发布课时：1 课</span>
-        <span>参考资料：2 份</span>
+        <span>已发布课时：3 课</span>
+        <span>参考资料：4 份</span>
         <span>纯静态站点 · 零后端依赖 · 可直接部署</span>
       </div>
     </header>
 
     <div class="callout">
       <p class="callout-title">学习原则</p>
-      <p>每节课聚焦一个核心机制（6～8 分钟），先建立清晰心智模型，再用浏览器内互动模拟与检索题建立长期记忆；所有参考单页均针对打印与面试前 3 分钟速览优化。</p>
+      <p>每节课聚焦一个核心机制（6～9 分钟），先建立清晰心智模型，再用浏览器内互动模拟与检索题建立长期记忆；所有参考单页均针对打印与面试前 3 分钟速览优化。</p>
     </div>
 
-    <!-- Module 1 -->
+    <!-- Module 2: Micro-Frontends (Active / Latest) -->
+    <section class="module-group">
+      <div class="module-label">
+        <h2>模块二 · 微前端架构（国内生态专题）</h2>
+        <span class="module-status">进行中 · 1 / 3 已发布</span>
+      </div>
+      <div class="card-list">
+        <a class="lesson-card" href="./lessons/0003-micro-frontends-china-ecosystem.html">
+          <div class="lesson-card-top">
+            <span class="lesson-num">LESSON 0003</span>
+            <span class="status-pill">最新可学 · 含隔离实验室</span>
+          </div>
+          <h3 class="lesson-title">国内微前端全景：为什么百花齐放，底层其实只有三条路？</h3>
+          <p class="lesson-desc">剖析国内外生态分化（巨石中后台 vs Monorepo/Multi-Zones），从 Why Not Iframe 出发，通过故障注入实验亲测 qiankun、micro-app、wujie 与 Module Federation 的隔离取舍。</p>
+        </a>
+
+        <div class="lesson-card planned">
+          <div class="lesson-card-top">
+            <span class="lesson-num">PLANNED</span>
+            <span class="status-pill soon">下一课待解锁</span>
+          </div>
+          <h3 class="lesson-title">JS 沙箱与样式隔离底层手写拆解（Snapshot / Proxy / Shadow DOM）</h3>
+          <p class="lesson-desc">拆解 qiankun 三代沙箱实现细节、with + Proxy 劫持原理、CSS 前缀改写与 wujie 劫持 iframe document 投影机制。</p>
+        </div>
+
+        <div class="lesson-card planned">
+          <div class="lesson-card-top">
+            <span class="lesson-num">PLANNED</span>
+            <span class="status-pill soon">规划中</span>
+          </div>
+          <h3 class="lesson-title">微前端路由调度、主子通信、保活与 Module Federation 2.0 实战选型</h3>
+          <p class="lesson-desc">打通 history/hash 路由劫持、主子应用状态同步与鉴权透传、应用级保活内存治理，以及与 Rspack/MF 2.0 的协作边界。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Module 1: Web Rendering -->
     <section class="module-group">
       <div class="module-label">
         <h2>模块一 · Web 渲染架构</h2>
-        <span class="module-status">进行中 · 1 / 3 已发布</span>
+        <span class="module-status">进行中 · 2 / 4 已发布</span>
       </div>
       <div class="card-list">
         <a class="lesson-card" href="./lessons/0001-csr-vs-ssr-request-lifecycle.html">
@@ -50,10 +86,19 @@
           <p class="lesson-desc">从熟悉的 SPA 出发，逐毫秒步进一条商品页请求的时间线（TTFB / FCP / TTI），亲手体验“交互恐怖谷”，拆解 SEO 两阶段索引与服务端算力成本。</p>
         </a>
 
-        <div class="lesson-card planned">
+        <a class="lesson-card" href="./lessons/0002-ssr-frameworks-and-selection.html">
           <div class="lesson-card-top">
             <span class="lesson-num">LESSON 0002</span>
-            <span class="status-pill soon">下一课待解锁</span>
+            <span class="status-pill">可学习 · 含选型决策沙盘</span>
+          </div>
+          <h3 class="lesson-title">常见服务端渲染框架的区别与技术选型</h3>
+          <p class="lesson-desc">按底层渲染范式拆解 Next.js、Nuxt、Astro、React Router v7（原 Remix）、TanStack Start 与 SvelteKit 的本质差异，并用交互沙盘演练 4 步工程选型法。</p>
+        </a>
+
+        <div class="lesson-card planned">
+          <div class="lesson-card-top">
+            <span class="lesson-num">PLANNED</span>
+            <span class="status-pill soon">待解锁</span>
           </div>
           <h3 class="lesson-title">水合（Hydration）底层机制与 Hydration Mismatch 排障</h3>
           <p class="lesson-desc">拆解 hydrateRoot 如何复用服务端 DOM、常见水合不匹配报错的 4 类根因，以及为什么水合会阻塞主线程。</p>
@@ -61,7 +106,7 @@
 
         <div class="lesson-card planned">
           <div class="lesson-card-top">
-            <span class="lesson-num">LESSON 0003</span>
+            <span class="lesson-num">PLANNED</span>
             <span class="status-pill soon">规划中</span>
           </div>
           <h3 class="lesson-title">现代渲染谱系选型：SSG、ISR、Streaming SSR 与 RSC</h3>
@@ -71,12 +116,21 @@
     </section>
 
     <!-- Reference Hub -->
-    <section class="module-group">
+    <section class="module-group" id="references">
       <div class="module-label">
         <h2>可打印参考资料与速查手册</h2>
         <span class="module-status">Cmd + P 可直接导出 PDF</span>
       </div>
       <div class="ref-grid">
+        <a class="lesson-card" href="./reference/micro-frontends-cheatsheet.html">
+          <div class="lesson-card-top">
+            <span class="lesson-num">CHEAT SHEET</span>
+            <span class="status-pill">最新可查</span>
+          </div>
+          <h3 class="lesson-title">国内微前端生态选型速查表</h3>
+          <p class="lesson-desc">iframe / qiankun / micro-app / wujie / MF 2.0 底层对比表、3 个高频反杀追问与一句话选型决策树。</p>
+        </a>
+
         <a class="lesson-card" href="./reference/csr-vs-ssr-cheatsheet.html">
           <div class="lesson-card-top">
             <span class="lesson-num">CHEAT SHEET</span>
@@ -86,13 +140,22 @@
           <p class="lesson-desc">六大维度对比表、3 个高频反杀追问标准话术与一句话业务选型决策树。</p>
         </a>
 
+        <a class="lesson-card" href="./reference/ssr-frameworks-cheatsheet.html">
+          <div class="lesson-card-top">
+            <span class="lesson-num">CHEAT SHEET</span>
+            <span class="status-pill">可查阅</span>
+          </div>
+          <h3 class="lesson-title">主流 SSR 框架对比与选型速查表</h3>
+          <p class="lesson-desc">Next.js / Nuxt / Astro / React Router v7 / TanStack Start / SvelteKit 横向对比矩阵与四步面试选型法。</p>
+        </a>
+
         <a class="lesson-card" href="./reference/glossary.html">
           <div class="lesson-card-top">
             <span class="lesson-num">GLOSSARY</span>
             <span class="status-pill">持续扩充</span>
           </div>
           <h3 class="lesson-title">全课程统一术语表</h3>
-          <p class="lesson-desc">收录 TTFB、FCP、TTI、Hydration、Uncanny Valley、两阶段索引等核心术语的权威定义与英文原文。</p>
+          <p class="lesson-desc">收录 TTFB、Hydration、RSC、孤岛架构、HTML Entry、JS Sandbox、Shadow DOM、Module Federation、Multi-Zones 等权威定义。</p>
         </a>
       </div>
     </section>
@@ -106,7 +169,7 @@
       <div class="card-list">
         <div class="lesson-card planned">
           <div class="lesson-card-top">
-            <span class="lesson-num">MODULE 02</span>
+            <span class="lesson-num">MODULE 03</span>
             <span class="status-pill soon">待展开</span>
           </div>
           <h3 class="lesson-title">浏览器渲染管线与网络缓存</h3>
@@ -115,7 +178,7 @@
 
         <div class="lesson-card planned">
           <div class="lesson-card-top">
-            <span class="lesson-num">MODULE 03</span>
+            <span class="lesson-num">MODULE 04</span>
             <span class="status-pill soon">待展开</span>
           </div>
           <h3 class="lesson-title">JavaScript 运行时与前端框架底层</h3>

@@ -5,7 +5,7 @@
 ## 特性
 
 - **纯静态、零构建依赖**：原生 HTML + CSS + JavaScript，打开本地文件或直接部署到静态托管即可运行。
-- **互动机制模拟**：内置请求生命周期步进模拟器（直观体验 CSR vs SSR 的 TTFB / FCP / TTI 与“交互恐怖谷”）及即时反馈自测题。
+- **互动机制模拟**：内置请求生命周期步进模拟器（CSR vs SSR）、SSR 框架选型决策沙盘、微前端隔离实验室（iframe / qiankun / micro-app / wujie 故障注入）及即时反馈自测题。
 - **白天 / 夜间双主题**：默认跟随系统外观自动切换（`prefers-color-scheme`），支持右上角一键在「跟随系统 / 白天 / 夜间」间切换并持久记忆。
 - **打印优化**：所有参考速查页与术语表均内置 `@media print` 样式，夜间模式下打印仍自动切换为清晰的白底黑字。
 
@@ -13,33 +13,45 @@
 
 ```text
 frontend-course/
-├── index.html                  # 课程总览首页（站点入口）
+├── index.html                                    # 课程总览首页（站点入口）
 ├── assets/
-│   ├── course.css              # 全站共享样式与双主题变量
-│   ├── theme.js                # 主题控制组件（跟随系统 + 手动切换）
-│   ├── rendering-sim.js        # 渲染请求生命周期交互模拟器
-│   └── quiz.js                 # 检索练习自测题组件
+│   ├── course.css                                # 全站共享样式与双主题变量
+│   ├── theme.js                                  # 主题控制组件（跟随系统 + 手动切换）
+│   ├── rendering-sim.js                          # 渲染请求生命周期交互模拟器
+│   ├── decision-lab.js                           # SSR 框架技术选型决策沙盘
+│   ├── mfe-sandbox-sim.js                        # 微前端隔离实验室（故障注入对比组件）
+│   └── quiz.js                                   # 检索练习自测题组件
 ├── lessons/
-│   └── 0001-csr-vs-ssr-request-lifecycle.html   # 第 1 课：CSR 与 SSR 的本质区别
+│   ├── 0001-csr-vs-ssr-request-lifecycle.html    # 第 1 课：CSR 与 SSR 的本质区别
+│   ├── 0002-ssr-frameworks-and-selection.html    # 第 2 课：常见 SSR 框架对比与技术选型
+│   └── 0003-micro-frontends-china-ecosystem.html # 第 3 课：国内微前端生态全景与三条隔离路线
 ├── reference/
-│   ├── csr-vs-ssr-cheatsheet.html               # CSR vs SSR 面试速查表
-│   └── glossary.html                            # 全课程统一术语表
-├── learning-records/           # 学习进度与关键认知记录（Markdown）
-├── MISSION.md                  # 课程核心目标与范围
-├── RESOURCES.md                # 一手权威资料库
-└── NOTES.md                    # 学习偏好与演进路线笔记
+│   ├── csr-vs-ssr-cheatsheet.html                # CSR vs SSR 面试速查表
+│   ├── ssr-frameworks-cheatsheet.html            # 主流 SSR 框架对比与选型速查表
+│   ├── micro-frontends-cheatsheet.html           # 国内微前端生态选型速查表
+│   └── glossary.html                             # 全课程统一术语表
+├── learning-records/                             # 学习进度与关键认知记录（Markdown）
+├── MISSION.md                                    # 课程核心目标与范围
+├── RESOURCES.md                                  # 一手权威资料库
+└── NOTES.md                                      # 学习偏好与演进路线笔记
 ```
 
 ## 当前课程进度
 
 ### 模块一 · Web 渲染架构
 - [x] **Lesson 0001**：服务端渲染（SSR）与客户端渲染（CSR）的本质区别（含交互模拟器、4 道机制诊断题、60 秒口述演练）
-- [ ] **Lesson 0002**：水合（Hydration）底层机制与 Hydration Mismatch 排障
-- [ ] **Lesson 0003**：现代渲染谱系选型（SSG、ISR、Streaming SSR、RSC）
+- [x] **Lesson 0002**：常见服务端渲染框架的区别与技术选型（Next.js / Nuxt / Astro / React Router v7 / TanStack Start / SvelteKit，含选型沙盘与自测）
+- [ ] **规划中**：水合（Hydration）底层机制与 Hydration Mismatch 排障
+- [ ] **规划中**：现代渲染谱系选型（SSG、ISR、Streaming SSR、RSC）
+
+### 模块二 · 微前端架构（国内生态专题）
+- [x] **Lesson 0003**：国内微前端全景——为什么百花齐放，底层其实只有三条路？（含故障注入隔离实验室、4 道架构诊断题、60 秒口述演练）
+- [ ] **规划中**：JS 沙箱与样式隔离底层手写拆解（Snapshot / Proxy / Shadow DOM / iframe 劫持）
+- [ ] **规划中**：微前端路由调度、主子通信、保活与 Module Federation 2.0 实战选型
 
 ### 后续规划模块
-- **模块二 · 浏览器渲染管线与网络缓存**
-- **模块三 · JavaScript 运行时与前端框架底层**
+- **模块三 · 浏览器渲染管线与网络缓存**
+- **模块四 · JavaScript 运行时与前端框架底层**
 
 ## 本地预览
 
