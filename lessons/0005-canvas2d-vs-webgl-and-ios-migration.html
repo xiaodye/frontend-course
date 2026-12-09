@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第 5 课：Canvas 2D 与 WebGL 渲染引擎拆解，及 iPad 笔记迁 Web 技术路线 — 前端核心原理课程</title>
+  <link rel="stylesheet" href="../assets/course.css" />
+  <script src="../assets/theme.js"></script>
+</head>
+<body>
+  <div class="page">
+    <nav class="course-nav">
+      <span class="brand">前端核心原理 · 互动课程</span>
+      <div class="nav-links">
+        <a href="../index.html">课程首页</a>
+        <a href="./0004-web-handwriting-note-architecture.html">第 4 课：手写笔记全景</a>
+        <a href="./0005-canvas2d-vs-webgl-and-ios-migration.html" class="active">第 5 课：Canvas 2D vs WebGL</a>
+        <a href="../reference/canvas2d-vs-webgl-cheatsheet.html">渲染引擎速查表</a>
+        <a href="../reference/glossary.html">术语表</a>
+      </div>
+    </nav>
+
+    <header class="doc-header">
+      <p class="kicker">Lesson 0005 · Frontend System Design · 2D Graphics Engines &amp; iOS-to-Web Migration</p>
+      <h1>Canvas 2D 与 WebGL 的本质分工：2D 图形引擎选型与 iPad 笔记迁 Web 技术拆解</h1>
+      <p class="subtitle">先打破一个经典误区——WebGL 并不是“只用来做 3D 的”。再拆透 Excalidraw、PixiJS、CanvasKit 的底层路线，以及把类似「自由笔记（Freenotes）」的 iPad 原生手写应用扩展到 Web 端时的纯技术架构选型。</p>
+      <div class="meta-strip">
+        <span>预计耗时：8～10 分钟</span>
+        <span>前置基础：<a href="./0004-web-handwriting-note-architecture.html">第 4 课（Web 手写笔记架构全景）</a></span>
+        <span>本课收获：看穿 2D 图形引擎谱系 + 掌握 iOS 原生笔记迁 Web 技术底座</span>
+      </div>
+    </header>
+
+    <div class="callout">
+      <p class="callout-title">本课目标（补齐图形引擎与跨端技术盲区）</p>
+      <p>学完这一课，你能清晰回答四个高频架构追问：<strong>① WebGL 为什么常用来画纯 2D？② Canvas 2D 和 WebGL 到底互斥还是混用？③ Excalidraw 没用 WebGL 凭什么做好无限画布，以及在哪些拐点才会撞墙？④ 把已有 iPad 手写笔记（含 PDF 批注、胶带、同步录音）迁到 Web 端，底层协议与渲染该怎么拆？</strong></p>
+    </div>
+
+    <!-- Section 1: WebGL is NOT just 3D -->
+    <section>
+      <h2>一、先破除误区：WebGL 不是“只用来做 3D 的”</h2>
+      <p>很多人看到 WebGL 第一反应是 Three.js、3D 展厅或游戏，从而误以为“做 2D 笔记只能用 Canvas 2D，做 3D 才用 WebGL”。但从底层机制看，<strong><a href="../reference/glossary.html#webgl-2d">WebGL</a> 本质上不是 3D 引擎，而是浏览器暴露给 JavaScript 的底层 GPU 光栅化管线接口（基于 OpenGL ES）</strong>。<sup class="cite"><a href="#ref-1">[1]</a></sup></p>
+      <p>WebGL 自身连“相机、光照、立方体”这些 3D 概念都没有，它只干一件事：<strong>把你送进显存的大量三角形顶点（Vertices）与着色器代码（Shaders），高并行度地光栅化成屏幕像素。</strong></p>
+      <ul>
+        <li>所谓的 <strong>3D</strong>，只是你用透视投影矩阵把三维坐标 <code>(x, y, z)</code> 拍扁到二维屏幕上；</li>
+        <li>如果你改用<strong>正交投影（Orthographic Projection）</strong>，只关心平面 <code>(x, y)</code>、把 <code>z</code> 当成图层先后顺序，WebGL 就是一台性能暴力的 <strong>2D 图形渲染引擎</strong>。</li>
+      </ul>
+      <p>正因如此，业界大量顶级纯 2D 工具——例如 <strong>Figma、Miro、Mapbox、Photopea</strong>——核心渲染层全跑在 WebGL（或正在演进到 WebGPU）上，图的就是两样 Canvas 2D 给不了的硬能力：<strong>① GPU 批处理吞吐量</strong>（数万图元顶点常驻显存，缩放平移只需改一个相机矩阵、一次 Draw Call 搞定）与 <strong>② 片元着色器（Fragment Shader）</strong>（轻松实现素描铅笔颗粒、水彩边缘晕染、湿画混色等仿真笔刷）。</p>
+    </section>
+
+    <!-- Section 2: Mutual exclusion vs hybrid -->
+    <section>
+      <h2>二、Canvas 2D 与 WebGL：是互斥二选一，还是一起用？</h2>
+      <p>先记住一条浏览器硬规则：<strong>同一个 <code>&lt;canvas&gt;</code> 元素，上下文类型只能二选一</strong>——一旦调用 <code>canvas.getContext('2d')</code> 就被锁定为 2D 上下文，无法再在同一节点上调用 <code>getContext('webgl2')</code>。<sup class="cite"><a href="#ref-2">[2]</a></sup></p>
+      <p>但在<strong>同一个 Web 应用里</strong>，它们并非非此即彼，而是有三种清晰的工程组合：</p>
+      <ol>
+        <li><strong>纯多层 Canvas 2D（不用 WebGL）：</strong>像 Excalidraw 或绝大多数手写笔记首版，用 2～4 个叠加的 2D <code>&lt;canvas&gt;</code> 分层缓存就能扛住上万条常规笔迹，包体 0KB，文字排版与 <code>PDF.js</code> 协作最省心。</li>
+        <li><strong>WebGL 主渲染 + 离屏 Canvas 2D 造纹理（最经典的“混用”姿势）：</strong>WebGL 极度不擅长直接排版文字（尤其是几万个汉字 + Emoji）与解析 PDF。工程上常在内存里用不可见的离屏 Canvas 2D（或 <code>OffscreenCanvas</code>）调用 <code>fillText()</code> 或 PDF.js 画成位图，再经 <a href="../reference/glossary.html#offscreen-texture"><code>gl.texImage2D(..., canvas2d)</code></a> 上传为 GPU 纹理交给 WebGL 做 120fps 无极缩放、平移与混合。<sup class="cite"><a href="#ref-3">[3]</a></sup> 也可以叠加一层轻量 Canvas 2D / DOM 浮层专门画选区框与承接输入法。</li>
+        <li><strong>纯 WebGL + 自研/WASM 2D 引擎（绕开浏览器 Canvas 2D）：</strong>代表是 Figma 与 Skia CanvasKit，自行实现矢量路径三角化与 SDF / 字形图集（Glyph Atlas）文字渲染，跨端一致性拉满，但工程复杂度与包体积门槛极高。</li>
+      </ol>
+    </section>
+
+    <!-- Section 3: 2D Engine Landscape & Excalidraw vs Freeform -->
+    <section>
+      <h2>三、Web 2D 绘图引擎生态全景，以及 Excalidraw 凭什么不用 WebGL？</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 18%;">阵营与代表</th>
+              <th style="width: 17%;">底层后端</th>
+              <th style="width: 33%;">核心特点与擅长场景</th>
+              <th style="width: 32%;">局限与选型边界</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>原生 Canvas 2D</strong><br /><span style="font-size:0.78rem; color:var(--ink-muted);">代表：Excalidraw</span><sup class="cite"><a href="#ref-4">[4]</a></sup></td>
+              <td>HTML5 Canvas 2D</td>
+              <td>零框架黑盒、完全掌控分层缓存与内存；配合 <code>perfect-freehand</code> + <code>rbush</code> 极适合手写白板与 PDF 批注。</td>
+              <td>场景图、事件命中与瓦片缓存需自己搭建；无自定义 GPU 着色器笔刷。</td>
+            </tr>
+            <tr>
+              <td><strong>Konva.js / Fabric.js</strong><sup class="cite"><a href="#ref-5">[5]</a></sup></td>
+              <td>HTML5 Canvas 2D</td>
+              <td>内置对象场景图、选中缩放控制点与事件命中（Konva 天然支持多 Layer 对应多 Canvas），搭传统标注/海报工具极快。</td>
+              <td>超大规模手写笔迹（万级路径）下高层对象封装会带来额外内存与遍历开销。</td>
+            </tr>
+            <tr>
+              <td><strong>ZRender / LeaferJS</strong></td>
+              <td>Canvas 2D（ZRender 支持 SVG）</td>
+              <td>ZRender 为 ECharts 底层数据可视化引擎；LeaferJS 面向图形编辑/设计工具，主打 Canvas 2D 局部渲染与自动缓存。</td>
+              <td>本质仍受 Canvas 2D 管线约束，重度纹理笔刷与海量 GPU 批处理不如 WebGL。</td>
+            </tr>
+            <tr>
+              <td><strong>PixiJS v8</strong><sup class="cite"><a href="#ref-6">[6]</a></sup></td>
+              <td>WebGPU / WebGL（可降级 Canvas）</td>
+              <td>Web 生态最成熟的 2D GPU 引擎，批处理极强、自定义 Shader 笔刷顺手；其内置 <code>Text</code> 正是用离屏 Canvas 2D 生成纹理。</td>
+              <td>矢量手写路径需先三角化（如 <code>earcut</code>）送入 Mesh；需自行管理纹理显存回收。</td>
+            </tr>
+            <tr>
+              <td><strong>CanvasKit (Skia)</strong><sup class="cite"><a href="#ref-7">[7]</a></sup></td>
+              <td>WASM → WebGL</td>
+              <td>Chrome / Flutter 同源 C++ 2D 图形库，矢量路径、抗锯齿与文字排版一步到位，且由 WebGL 硬件加速。</td>
+              <td>首屏增加数 MB WASM 体积；iPad / 移动端 Safari 对单标签页内存上限严格，需严控堆与纹理。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout callout-warn">
+        <p class="callout-title">别和 3D 引擎混淆：Three.js / Babylon.js</p>
+        <p>Three.js 与 Babylon.js 是在 WebGL/WebGPU 之上封装了 3D 相机、PBR 材质、光照与网格的 <strong>3D 引擎</strong>。做纯 2D 手写笔记或无限画布通常<strong>不选</strong>它们——带着大量用不上的 3D 抽象反而加重包体与心智负担。</p>
+      </div>
+
+      <h3>3.1 Excalidraw 没用 WebGL，靠哪 4 招把无限画布做丝滑？</h3>
+      <p>Excalidraw 没有引入 WebGL，也没有用 Konva/Fabric，而是用原生 Canvas 2D 配合四级优化硬刚出 60fps 无限画布：<sup class="cite"><a href="#ref-4">[4]</a></sup></p>
+      <ol>
+        <li><strong>双画布动静分离（<code>staticCanvas</code> + <code>interactiveCanvas</code>）：</strong>静止图元放底层静态画布；悬停、拖拽选框、远程协作者光标与正在画的那一笔放顶层交互画布，日常交互几乎不触发底层重绘。</li>
+        <li><strong>两级缓存（路径缓存 + 元素离屏位图缓存）：</strong>用 <code>rough.js</code> 算手绘抖动路径很耗 CPU，因此按元素版本号（<code>versionNonce</code>）缓存路径，并进一步把单个元素预渲染到离屏 Canvas 存成位图快照，平移缩放时直接调用浏览器硬件加速的 <a href="../reference/glossary.html#bitmap-tile-cache"><code>ctx.drawImage()</code></a> 贴图。</li>
+        <li><strong>视口裁剪（Viewport Culling）：</strong>只绘制包围盒与当前屏幕相交的元素，屏幕外全部跳过。</li>
+        <li><strong>DOM 浮层接管文字输入：</strong>双击写字时动态浮出真实 HTML <code>&lt;textarea&gt;</code> 享受原生中文输入法与剪贴板，失焦后再烘回 Canvas。</li>
+      </ol>
+
+      <h3>3.2 偏 Freeform（无边记）风格时，Canvas 2D 在哪 3 个拐点会撞墙？</h3>
+      <p>一旦你的无限画布偏向 Apple Freeform 或重度手写笔记，纯 Canvas 2D 会在下面三个精确场景撞到性能天花板，此时就是升级 <strong>WebGL / PixiJS</strong> 的明确信号：</p>
+      <ul>
+        <li><strong>拐点 1 · 缩到全景看万级笔迹（Zoom Out 裁剪失效）：</strong>缩小画布后上万条笔迹全挤进当前屏幕，视口裁剪失效。Canvas 2D 每帧循环调用上万次绘制必然掉帧（需引入 <strong>512×512 分块瓦片金字塔</strong>缓解，或直接交由 WebGL 显存批处理）。</li>
+        <li><strong>拐点 2 · 铺满几十张高清图 / PDF 频繁缩放旋转：</strong>Canvas 2D 在 iPad Safari 上反复大尺寸 <code>drawImage</code> 缩放容易吃满内存并掉帧；WebGL 原生支持 <strong>GPU 纹理与 Mipmap</strong>（按缩放级别自动采样对应分辨率），丝滑得多。</li>
+        <li><strong>拐点 3 · 仿真质感笔刷：</strong>钢笔、圆珠笔、荧光笔用 Canvas 2D 绰绰有余；但<strong>素描铅笔颗粒、水彩边缘晕染、湿画混色</strong>必须依赖 WebGL 片元着色器（Fragment Shader）。</li>
+      </ul>
+    </section>
+
+    <!-- Section 4: iPad/iOS Native Note App to Web Technical Migration -->
+    <section>
+      <h2>四、技术拆解：把 iPad 原生手写笔记（如自由笔记）迁到 Web 端怎么架构？</h2>
+      <p>如果目标不是从零造玩具，而是把一款已有 iPad/iOS 原生版本（具备<strong>分页 PDF 深度批注、无限画布、多笔刷、记忆胶带、同步录音回溯、图层</strong>，类似「自由笔记 Freenotes」）的应用扩展到 Web 端，技术架构必须先解开苹果生态的两个原生耦合，再对齐跨端方案。</p>
+
+      <h3>4.1 开工前必须解耦的两个 iOS 私有技术依赖</h3>
+      <ul>
+        <li><strong>解耦 <code>PencilKit</code>（<code>PKDrawing</code>）：</strong>若原 iOS 端直接持久化苹果闭源的 <code>PKDrawing</code>，Web 端无法原生解码和还原笔锋。必须设计<strong>跨端中立的通用笔迹协议</strong>（存储采样点 <code>[x, y, pressure, tilt, timestamp]</code> + 笔刷参数）；存量老笔记可在 iOS 端读取 Apple 公开的 <code>PKStrokePath</code> 插值点在后台静默转换。<sup class="cite"><a href="#ref-9">[9]</a></sup></li>
+        <li><strong>解耦 <code>iCloud / CloudKit</code> 并做按页分片：</strong>摆脱平台绑定的同步通道，改为跨端中立的同步服务。且切忌把一本 500 页考研 PDF 笔记打成单个巨大文档——必须采用 <strong><a href="../reference/glossary.html#page-sharding">按页分片（Page-Level Sharding）</a></strong>（<code>Notebook 目录索引</code> + <code>Page 独立笔迹分片</code>），翻到哪页才拉哪页；大体积 PDF 与录音按 <strong>SHA-256 内容哈希</strong>托管在对象存储并缓存于浏览器 OPFS。</li>
+      </ul>
+
+      <h3>4.2 两条纯技术跨端路线对比</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 22%;">跨端技术路线</th>
+              <th style="width: 39%;">底层实现方式</th>
+              <th style="width: 39%;">工程取舍</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>路线 A：协议统一 + 独立 TS Web 引擎</strong><br /><span class="badge badge-ssr">最快落地</span></td>
+              <td>iOS 保留原有原生渲染；Web 端用 TypeScript + 多层 Canvas 2D（抽象 <code>IRenderer</code> 留 WebGL 升级口）+ <code>PDF.js</code> + Yjs 独立实现，两端靠版本化二进制/JSON 协议互通。</td>
+              <td>不阻塞 iOS 主线开发、前端上手快、包体极轻；代价是笔刷平滑与图形拟合参数需两端人工对齐（可把纯数学拟合抽成轻量几十 KB 的 Rust WASM 共享）。</td>
+            </tr>
+            <tr>
+              <td><strong>路线 B：Rust / C++ 共享 Core (WASM) + 薄渲染层</strong></td>
+              <td>将文档解析、压感轮廓多边形生成、RDP 抽稀、涂抹擦除/套索碰撞、CRDT 合并下沉为一个 Rust/C++ Core（编出 iOS XCFramework + Web 轻量 WASM），iOS 用 Metal、Web 用 Canvas/WebGL 只做最终绘制。</td>
+              <td>笔迹几何形状、擦除判定、图形拟合与同步合并<strong>两端 100% 像素/逻辑一致，只修一次 Bug</strong>，且不塞整套 Skia 进浏览器；代价是前期图形基建周期长。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>4.3 典型学习功能的清晰架构建模（拒绝脏代码）</h3>
+      <ul>
+        <li><strong>超大教材 PDF 与黑夜反色模式：</strong>用 <code>PDF.js</code> 在 <strong>Web Worker</strong> 线程解码，画布端配合<strong>虚拟滚动窗口</strong>（仅挂载当前可见 2～3 页 Canvas，滚出即释放位图内存防 OOM）；大纲与页内超链接复用 <code>getOutline()</code> 与 <code>AnnotationLayer</code>；黑夜护眼模式通过 Canvas 混合模式或滤镜实现白纸黑字反色。<sup class="cite"><a href="#ref-8">[8]</a></sup></li>
+        <li><strong>记忆胶带（Memory Tape 遮挡贴）：</strong>不要画死成普通荧光笔像素！建模为独立的 <code>TapeElement</code> 矢量图元置于笔迹图层之上，携带 <code>revealed: boolean</code> 状态，单击切换显隐并支持一键全显/全隐。</li>
+        <li><strong>课堂录音与笔迹时间轴回溯：</strong>浏览器端用 <code>MediaRecorder</code>（Opus 编码）<strong>分片流式写入本地 OPFS</strong>（防长时间录音刷新丢失）；录音期间生成的每条 <code>Stroke</code> 额外绑定 <code>{ audioId, startOffsetMs }</code>。回放时在 <code>requestAnimationFrame</code> 中比对 <code>audio.currentTime</code>，实时高亮或逐笔重演对应时间点的笔记。</li>
+      </ul>
+    </section>
+
+    <!-- Section 5: Reusable Interactive Decision Lab -->
+    <section>
+      <h2>五、动手演练：2D 图形引擎与跨端迁移选型沙盘</h2>
+      <p>在下方切换<strong>画布形态、笔刷复杂度、iOS 存量状态与团队背景</strong>四个真实工程约束，实时观察推荐的技术选型、底层依据以及面试官最可能追问的代价：</p>
+      <div id="graphics-decision-lab" class="decision-lab"></div>
+    </section>
+
+    <!-- Section 6: Retrieval Practice Quiz -->
+    <section>
+      <h2>六、检索练习：4 道图形引擎与迁移架构诊断题</h2>
+      <p>先不回翻上文，靠大脑主动提取完成下面 4 题——检验你是否真正打通了 Canvas 2D / WebGL 边界与跨端拆解。</p>
+      <div id="lesson-quiz" class="quiz-container"></div>
+    </section>
+
+    <!-- Section 7: Active Recall Drill -->
+    <section>
+      <h2>七、60 秒面试口述演练（主动输出）</h2>
+      <div class="recall-box">
+        <p style="margin-bottom: 0.4rem;"><strong>模拟面试官提问：</strong>“有人说做 Web 无限画布笔记必须上 WebGL，也有人说 Excalidraw 纯 Canvas 2D 就够了——你怎么看这两者的关系？如果还要把一个带 PDF 批注、胶带和同步录音的 iPad 原生笔记迁到 Web 端，技术上最关键的切入点是什么？”</p>
+        <p style="font-size: 0.86rem; color: var(--ink-secondary); margin-bottom: 0.5rem;">先不看下方评分要点，用 4 条关键词写出你的回答结构：</p>
+        <textarea placeholder="写出你的 4 步回答提纲（1. WebGL 的 2D 本质与和 Canvas 2D 的混用… 2. Excalidraw 怎么优化 Canvas 2D 及三大撞墙拐点… 3. iOS 迁 Web 先解耦什么… 4. 特色功能数据建模…）"></textarea>
+        <details>
+          <summary>写完后展开：对照架构面试官的 4 项核心评分要点</summary>
+          <div class="recall-rubric">
+            <ol style="margin-bottom: 0;">
+              <li><strong>精准纠正 WebGL 认知并说清混用机制：</strong>WebGL 是底层 GPU 光栅化接口而非纯 3D 引擎，正交投影就是高速 2D 引擎；同一个 <code>&lt;canvas&gt;</code> 上下文互斥，但大型 2D 应用常采用<strong>“WebGL 主渲染 + 离屏 Canvas 2D 绘文字/PDF 转纹理（<code>texImage2D</code>）”</strong>分工协作。</li>
+              <li><strong>拆透 Excalidraw 与无限画布三大拐点：</strong>点出 Excalidraw 靠静态/交互双画布 + 路径与元素离屏位图缓存 + 视口裁剪在 Canvas 2D 跑出 60fps；明确只有在<strong>Zoom Out 看万级笔迹、大量高清大图缩放（Mipmap）、或仿真颗粒/水彩着色器笔刷</strong>这三个拐点下，才必须上 WebGL（如 PixiJS）。</li>
+              <li><strong>iOS 迁 Web 先抓技术根因：</strong>先解耦苹果私有 <code>PencilKit</code>（抽出跨端通用点集协议，存量用 <code>PKStrokePath</code> 转换）与 <code>iCloud</code>（升级为按页分片同步 + SHA-256 去重对象存储），再按团队基因选择“独立 TS Web 引擎（抽象 <code>IRenderer</code>）”或“Rust/C++ 数学核心 WASM + 双端薄渲染壳”。</li>
+              <li><strong>特色能力结构化建模：</strong>PDF.js Worker + 虚拟滚动防 OOM；胶带建模为独立 <code>TapeElement</code> 图元；同步录音用 <code>MediaRecorder</code> 分片流式写 OPFS 并把笔迹与 <code>audioOffsetMs</code> 时间戳绑定。</li>
+            </ol>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- Section 8: Primary Source -->
+    <section>
+      <h2>八、推荐一手精读</h2>
+      <div class="source-card">
+        <p style="margin: 0 0 0.45rem;"><strong>1. 浏览器图形与纹理标准：</strong><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API" target="_blank" rel="noopener">WebGL API (MDN)</a> &amp; <a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/texImage2D" target="_blank" rel="noopener"><code>texImage2D()</code> Reference</a></p>
+        <p style="margin: 0 0 0.7rem; font-size: 0.92rem; color: var(--ink-secondary);">直接查看 <code>texImage2D</code> 接受 <code>HTMLCanvasElement</code> / <code>OffscreenCanvas</code> 作为纹理源的规范定义，一分钟理解“Canvas 2D 与 WebGL 混用”的底层接口。</p>
+        <p style="margin: 0 0 0.45rem;"><strong>2. 现代 2D GPU 引擎与纯 Canvas 2D 标杆：</strong><a href="https://pixijs.com/guides/advanced/webgl-and-webgpu.html" target="_blank" rel="noopener">PixiJS v8 WebGL &amp; WebGPU Architecture</a> &amp; <a href="https://github.com/excalidraw/excalidraw" target="_blank" rel="noopener">Excalidraw Source (GitHub)</a></p>
+        <p style="margin: 0; font-size: 0.92rem; color: var(--ink-secondary);">一边看 Excalidraw 如何把双画布与离屏元素缓存做到极致，一边看 PixiJS 如何用 GPU 批处理突破 2D 瓶颈。完整对比已浓缩至 <a href="../reference/canvas2d-vs-webgl-cheatsheet.html">Canvas 2D vs WebGL 与跨端迁移速查表</a>。</p>
+      </div>
+    </section>
+
+    <!-- Teacher Reminder -->
+    <div class="teacher-note">
+      <p style="margin: 0 0 0.45rem;"><strong>随时向你的 AI 老师追问：</strong>本课已把我们刚才探讨的 <strong>WebGL 2D 原理、2D 引擎谱系、Excalidraw 缓存机制与 iPad 原生笔记迁 Web 技术要点</strong> 完整沉淀进课程。如果下一步想动手写一小段代码把某个机制彻底摸透——比如 <strong>① 512×512 瓦片缓存怎么写</strong>、<strong>② 离屏 Canvas 2D 转 WebGL 纹理实操</strong> 或 <strong>③ Rust WASM 抽离笔迹平滑算法</strong>——直接告诉我！</p>
+      <p style="margin: 0; font-size: 0.88rem; color: var(--ink-secondary);">也可以回到 <a href="./0004-web-handwriting-note-architecture.html">第 4 课手写架构实验室</a>，把两节课串联起来完整复盘。</p>
+    </div>
+
+    <!-- Footnotes -->
+    <footer class="footnotes">
+      <strong>参考与引用</strong>
+      <ol>
+        <li id="ref-1">MDN Web Docs, <a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API" target="_blank" rel="noopener"><em>WebGL: 2D and 3D graphics for the web</em></a> — 明确说明 WebGL 同时面向高性能 2D 与 3D GPU 图形渲染。</li>
+        <li id="ref-2">MDN Web Docs, <a href="https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/getContext" target="_blank" rel="noopener"><em>HTMLCanvasElement.getContext()</em></a> — 单个 <code>&lt;canvas&gt;</code> 上下文类型一旦初始化即不可切换的规范行为。</li>
+        <li id="ref-3">MDN Web Docs, <a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/texImage2D" target="_blank" rel="noopener"><em>WebGLRenderingContext.texImage2D()</em></a> — 支持直接把 <code>HTMLCanvasElement</code> / <code>OffscreenCanvas</code> 上传为 WebGL 纹理源。</li>
+        <li id="ref-4">Excalidraw Team, <a href="https://github.com/excalidraw/excalidraw" target="_blank" rel="noopener"><em>excalidraw/excalidraw</em></a>, GitHub — 纯 HTML5 Canvas 2D 双画布（<code>staticCanvas</code> / <code>interactiveCanvas</code>）、Rough.js 路径缓存与元素级离屏缓存实践。</li>
+        <li id="ref-5">Konva.js &amp; Fabric.js Official Docs, <a href="https://konvajs.org/docs/" target="_blank" rel="noopener"><em>konvajs.org</em></a> &amp; <a href="https://fabricjs.com/" target="_blank" rel="noopener"><em>fabricjs.com</em></a> — 主流高层 Canvas 2D 场景图与对象模型库文档。</li>
+        <li id="ref-6">PixiJS Team, <a href="https://pixijs.com/guides/advanced/webgl-and-webgpu.html" target="_blank" rel="noopener"><em>PixiJS v8 WebGL &amp; WebGPU Guide</em></a> &amp; <a href="https://pixijs.com/guides/components/textures.html" target="_blank" rel="noopener"><em>Textures Guide</em></a> — WebGPU / WebGL 2D 批处理架构与 Canvas 纹理源机制。</li>
+        <li id="ref-7">Google Skia Team, <a href="https://skia.org/docs/user/modules/canvaskit/" target="_blank" rel="noopener"><em>CanvasKit — Skia + WebAssembly</em></a> — 将原生 Skia 2D 图形库编译至 WASM 并借助 WebGL 硬件加速渲染。</li>
+        <li id="ref-8">Mozilla, <a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener"><em>PDF.js Official Documentation</em></a> — 基于 Web Worker 解析与 Canvas/Annotation 层的浏览器 PDF 渲染引擎。</li>
+        <li id="ref-9">Apple Developer Documentation, <a href="https://developer.apple.com/documentation/pencilkit/pkstrokepath" target="_blank" rel="noopener"><em>PKStrokePath</em></a> — iOS/iPadOS 原生 PencilKit 读取笔迹控制点与插值采样点以转换为跨端协议的官方接口。</li>
+      </ol>
+    </footer>
+  </div>
+
+  <script src="../assets/decision-lab.js"></script>
+  <script src="../assets/quiz.js"></script>
+  <script>
+    // Mount Reusable Architecture Decision Lab for 2D Graphics & iOS-to-Web Migration
+    window.DecisionLab.mount(document.getElementById('graphics-decision-lab'), {
+      dimensions: [
+        {
+          key: 'canvasType',
+          label: '1. 核心画布形态：',
+          options: [
+            { value: 'pdf-pages', label: '分页 PDF 批注为主（类 Goodnotes / 自由笔记）' },
+            { value: 'lite-infinite', label: '轻中量无限画布（类 Excalidraw 架构图/思维导图）' },
+            { value: 'heavy-infinite', label: '重度无限画布（万级笔迹全景缩放 + 大量高清贴图）' },
+          ],
+        },
+        {
+          key: 'brush',
+          label: '2. 笔刷与质感需求：',
+          options: [
+            { value: 'standard', label: '常规钢笔 / 圆珠笔 / 荧光笔 / 胶带' },
+            { value: 'shader', label: '仿真铅笔颗粒 / 水彩晕染 / 湿画混色' },
+          ],
+        },
+        {
+          key: 'iosState',
+          label: '3. 是否已有 iPad/iOS 原生端：',
+          options: [
+            { value: 'greenfield', label: '纯 Web 从零新建' },
+            { value: 'ios-custom', label: '已有 iOS 自研笔刷（手握原始点集）' },
+            { value: 'ios-pencilkit', label: '已有 iOS 且深度绑定 PencilKit' },
+          ],
+        },
+        {
+          key: 'team',
+          label: '4. 团队图形学与跨端栈：',
+          options: [
+            { value: 'fe-team', label: '常规前端 TS + iOS 原生团队' },
+            { value: 'cpp-rust', label: '具备 Rust / C++ 图形学核心班底' },
+          ],
+        },
+      ],
+      evaluate: function (s) {
+        const needsGpu = s.canvasType === 'heavy-infinite' || s.brush === 'shader';
+        const hasIos = s.iosState !== 'greenfield';
+        const pencilKitNote =
+          s.iosState === 'ios-pencilkit'
+            ? '最关键前置动作：必须先在 iOS 端通过 PKStrokePath 提取采样点，将闭源 PKDrawing 渐进转换为跨端通用笔迹协议，同时解耦 iCloud 改为按页分片同步。'
+            : s.iosState === 'ios-custom'
+            ? '已有原始点集是巨大优势：直接冻结版本化跨端 Schema（按页分片 + SHA-256 附件去重），两端专注渲染参数对齐即可。'
+            : '无历史包袱，直接按 Local-First（Yjs 按页分片 + IndexedDB + OPFS）干净起步。';
+
+        if (s.team === 'cpp-rust' && hasIos) {
+          return {
+            primary: needsGpu
+              ? 'Rust/C++ 共享核心 (WASM) + WebGL/WebGPU 薄渲染层'
+              : 'Rust/C++ 共享数学核心 (WASM) + 多层 Canvas 2D / Metal 薄渲染层',
+            badge: '双端像素级一致',
+            badgeClass: 'badge-ssr',
+            why: `把文档解析、压感轮廓拟合、RDP 抽稀、涂抹擦除碰撞与 CRDT 合并全部沉入共享 Core，两端逻辑 100% 一致；${
+              needsGpu
+                ? '配合 WebGL/WebGPU 扛住万级笔迹全景缩放与自定义笔刷着色器，文字与 PDF 用离屏 Canvas 2D 生成纹理上传。'
+                : '分页 PDF 与常规钢笔由多层 Canvas 2D + PDF.js Worker 渲染，免去打包整套 Skia 的数 MB 体积。'
+            } ${pencilKitNote}`,
+            runnerUp: '备选：若短期交付压力大，也可先用 TS 独立建 Web 渲染层，仅把笔迹轮廓算法抽成一个几十 KB 的 Rust WASM 共享。',
+            caveat: '务必严控 WASM 与 GPU 纹理内存，iPad/移动端 Safari 单标签页内存吃紧时会直接触发页面重载；同时不要忘了 PDF 虚拟滚动及时卸载视口外页面。',
+          };
+        }
+
+        if (needsGpu) {
+          return {
+            primary: 'PixiJS v8 (WebGPU/WebGL) + 离屏 Canvas 2D 纹理 + DOM 浮层',
+            badge: 'GPU 2D 高吞吐路线',
+            badgeClass: 'badge-csr',
+            why: `你的场景触发了 Canvas 2D 的性能拐点（${
+              s.brush === 'shader' ? '仿真纹理笔刷需片元着色器' : '重度无限画布全景缩放与大量高清贴图需 GPU 批处理与 Mipmap'
+            }）。用 PixiJS v8 管理 WebGL/WebGPU 渲染管线，手写路径经 perfect-freehand 生成轮廓并三角化为 Mesh，汉字与 PDF 页先在离屏 Canvas 2D/PDF.js 绘制再作为纹理上传，双击文字由 DOM 浮层接管输入法。${pencilKitNote}`,
+            runnerUp: '备选：若对重度无限画布需求还处于验证期，可先用「多层 Canvas 2D + 512×512 分块瓦片缓存」快速上线，沿 IRenderer 接口再演进到 PixiJS。',
+            caveat: 'WebGL 方案最大的隐性坑在于显存泄漏（不用的 PDF/图片纹理未 destroy()）以及海量笔迹三角化后的顶点缓冲合并策略，面试时一定要主动说明缓存回收机制。',
+          };
+        }
+
+        return {
+          primary: '原生多层 Canvas 2D + 分块瓦片/元素缓存 + PDF.js Worker + DOM 浮层',
+          badge: '高性价比首版标配',
+          badgeClass: 'badge-ssr',
+          why: `你的核心场景（${
+            s.canvasType === 'pdf-pages' ? '分页教材 PDF 深度批注与常规笔刷' : '轻中量级 Excalidraw 风格无限画布'
+          }）正处于原生 Canvas 2D 的最佳甜蜜点：零额外引擎包体、文字排版与 PDF.js 配合天衣无缝。参照 Excalidraw 采用动静双画布 + 离屏位图/瓦片缓存 + rbush 视口裁剪即可稳稳跑满 60/120fps。${pencilKitNote}`,
+          runnerUp: '备选：若想少写底层场景图与拖拽选框代码且单页笔迹数量在数千条以内，可用 Konva.js 加速原型；但超重度手写笔记仍建议原生 Canvas 2D 掌控内存。',
+          caveat: '架构上必须把业务模型（Stroke / TapeElement / AudioTimestamp）与渲染器接口（IRenderer）彻底隔离，防止后期遇到 Zoom Out 万级笔迹拐点需要升级 WebGL 时重写全套业务。',
+        };
+      },
+    });
+
+    // Mount Lesson 5 Retrieval Practice Quiz
+    // All 4 options per question are strictly 22 Chinese characters with zero formatting clues.
+    window.CourseQuiz.mount(document.getElementById('lesson-quiz'), [
+      {
+        question: '1. 关于在 Web 2D 手写笔记与无限画布中结合使用 WebGL 与 Canvas 2D，以下哪项底层判断最准确？',
+        options: [
+          '同一画布标签可同时开启三维与二维双渲染上下文',
+          '离屏二维画布绘文字转纹理交由图形管线高速渲染',
+          '网页图形接口仅能处理立体建模完全无法绘制平面',
+          '启用图形硬件管线后浏览器会自动接管全部排版树',
+        ],
+        correctIndex: 1,
+        explanation: '同一个 <canvas> 节点上下文互斥（不能既 2d 又 webgl2），且 WebGL 擅长 2D 正交投影 GPU 批处理却不擅长文字排版。因此业界（包括 PixiJS Text）最经典的混用姿势是：在内存用离屏 Canvas 2D 画汉字/PDF，再通过 gl.texImage2D 上传为 WebGL 纹理进行高速缩放与合成。',
+      },
+      {
+        question: '2. Excalidraw 并未采用 WebGL，却依然在纯 Canvas 2D 上跑出了丝滑的无限画布体验，其最核心的性能机制组合是？',
+        options: [
+          '把全部手绘元素转为网页矢量标签并关闭视口裁剪',
+          '每帧重新执行手绘随机算法并全量刷新整张主画布',
+          '强制把所有文档路径发往服务端渲染成静态图下发',
+          '拆静动态双画布并缓存元素位图再结合视口区裁剪',
+        ],
+        correctIndex: 3,
+        explanation: 'Excalidraw 将场景拆分为 staticCanvas 与 interactiveCanvas 做到动静分离，按元素版本号缓存 Rough.js 路径并预渲染为离屏位图缓存（缩放平移直接调硬件加速的 drawImage），再叠加视口裁剪跳过屏幕外元素。',
+      },
+      {
+        question: '3. 在偏 Freeform 风格的无限手写画布中，什么情况下纯 Canvas 2D 会明显撞到性能天花板、最值得考虑升级 WebGL？',
+        options: [
+          '缩放到全景看万级笔迹或叠加仿真水彩着色器笔刷',
+          '单页仅含几十条钢笔路径且只需要基础直线和圆弧',
+          '需要原生中文输入法支持以及常规网页按钮工具栏',
+          '用户主要做单页文字排版且完全不需要缩放与平移',
+        ],
+        correctIndex: 0,
+        explanation: '纯 Canvas 2D 的三大真实拐点是：① Zoom Out 全景看万级笔迹导致视口裁剪失效；② 铺满几十张高分大图/PDF 频繁缩放旋转（缺乏 GPU Mipmap）；③ 需要铅笔颗粒/水彩晕染等片元着色器笔刷。常规钢笔与分页 PDF 批注反而更适合 Canvas 2D。',
+      },
+      {
+        question: '4. 将一款重度使用 iPad 原生笔迹、长教材 PDF 与课堂同步录音的笔记软件扩展到 Web 端，哪项技术架构决策最合理？',
+        options: [
+          '直接把苹果私有笔迹二进制原样丢给浏览器去解析',
+          '将整本五百页教材与一小时录音全常驻主线程内存',
+          '抽离通用笔迹协议并按页分片加私有文件流式录音',
+          '把背诵遮挡胶带画死进底层像素永久合并不可恢复',
+        ],
+        correctIndex: 2,
+        explanation: 'iOS 迁 Web 必须先摆脱私有 PencilKit（抽出跨端点集协议）与整本大文档同步，采用按页分片加载 + PDF 虚拟滚动防 OOM，大录音分片流式写入 OPFS 并给笔迹绑定音频偏移时间戳，记忆胶带则建模为独立矢量图元以便随时切换显隐。',
+      },
+    ]);
+  </script>
+</body>
+</html>

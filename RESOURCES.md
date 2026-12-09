@@ -44,6 +44,31 @@
 - [Docs: Next.js Multi-Zones Guide (nextjs.org)](https://nextjs.org/docs/app/guides/multi-zones)
   Next.js 官方多区架构文档，阐释海外团队如何通过边缘路由/反向代理（Rewrites）按路径垂直拆分独立部署的应用，并与 Monorepo 配合替代客户端运行时微前端。适用于：对照国内外大型前端拆分路线的本质分歧。
 
+### 模块三：前端系统设计（Web 手写笔记软件与图形/插件架构）
+
+- [Docs: Pointer Events & `getCoalescedEvents()` / `getPredictedEvents()` (MDN)](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events) | [Coalesced](https://developer.mozilla.org/en-US/docs/Web/API/PointerEvent/getCoalescedEvents) | [Predicted](https://developer.mozilla.org/en-US/docs/Web/API/PointerEvent/getPredictedEvents)
+  MDN 官方指针事件参考文档，涵盖触控笔 `pointerType`、`pressure`、`tiltX`/`tiltY`、高频合并采样取回与预测点渲染（Safari 18.2+ 原生支持）。适用于：设计接近 Apple Pencil 手感的 Web 手写输入管线。
+- [Repo: `perfect-freehand` by Steve Ruiz (GitHub)](https://github.com/steveruizok/perfect-freehand)
+  tldraw 作者开源的自由手绘笔迹轮廓生成库，将带压感/速度的点序列拟合为平滑多边形轮廓。适用于：学习手写笔迹拟合与压感曲线核心算法。
+- [Article: "Local-First Software: You Own Your Data, in spite of the Cloud" (Ink & Switch)](https://www.inkandswitch.com/local-first/)
+  Martin Kleppmann 等人撰写的本地优先软件奠基长文，系统定义本地优先七大原则与 CRDT 离线协作范式。适用于：构建笔记/文档类应用的离线优先数据层心智模型。
+- [Docs: Yjs CRDT Documentation (docs.yjs.dev)](https://docs.yjs.dev/)
+  前端生态最成熟的高性能 CRDT 框架官方文档，包含共享数据类型、`UndoManager`、`Awareness` 临时广播及 IndexedDB / WebSocket Provider。适用于：设计多端离线同步与多人协作撤销重做。
+- [Docs: Origin Private File System (OPFS) & Canvas `desynchronized` (MDN)](https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system) | [Canvas getContext](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/getContext)
+  MDN 官方文档，讲解私有源文件系统（含 Dedicated Worker 同步句柄 `FileSystemSyncAccessHandle`）托管大体积 PDF/音频附件与 SQLite WASM，以及低延迟 Canvas 提示参数。
+- [Article: "How to build a plugin system on the web" (Figma Engineering)](https://www.figma.com/blog/how-we-built-the-figma-plugin-system/)
+  Figma 工程博客经典文章，详述 Web 开放插件平台如何演化至 QuickJS WASM 沙箱 + 独立 UI iframe 双运行时架构。适用于：掌握多租户 Web 插件安全隔离方案。
+- [Docs: Obsidian Plugin Docs & tldraw Architecture](https://docs.obsidian.md/Plugins/Getting+started/Build+a+plugin) | [tldraw.dev](https://tldraw.dev/) | [Excalidraw](https://github.com/excalidraw/excalidraw)
+  对照学习本地零沙箱直连插件（Obsidian）、声明式画布图元扩展（tldraw `ShapeUtil`）与分层 Canvas 工程实践（Excalidraw）。
+- [Docs: WebGL API & `texImage2D()` (MDN)](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API) | [texImage2D](https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/texImage2D)
+  MDN 官方 WebGL 规范文档，明确 WebGL 面向高性能 2D/3D GPU 渲染的定位，及直接将离屏 Canvas 2D 作为纹理上传至 WebGL 的标准 API。
+- [Docs: PixiJS v8 WebGL/WebGPU & Textures Guide](https://pixijs.com/guides/advanced/webgl-and-webgpu.html) | [Textures](https://pixijs.com/guides/components/textures.html)
+  主流 Web 2D GPU 引擎官方文档，阐明 WebGPU/WebGL 2D 批处理架构及如何以 Canvas 2D 生成动态文字纹理。
+- [Docs: Konva.js / Fabric.js / Skia CanvasKit / PDF.js](https://konvajs.org/docs/) | [Fabric.js](https://fabricjs.com/) | [CanvasKit](https://skia.org/docs/user/modules/canvaskit/) | [PDF.js](https://mozilla.github.io/pdf.js/)
+  Web 2D 绘图引擎生态与浏览器 PDF Worker 渲染官方参考文档。
+- [Docs: Apple PencilKit `PKStrokePath` (Apple Developer)](https://developer.apple.com/documentation/pencilkit/pkstrokepath)
+  苹果官方 PencilKit 笔迹路径文档，说明如何从原生 `PKStroke` 中读取插值采样点，用于 iOS 原生笔记向跨端通用笔迹协议迁移。
+
 ## Wisdom (Communities)
 
 - [umijs/qiankun GitHub Discussions & Issues](https://github.com/umijs/qiankun/discussions)
@@ -56,9 +81,14 @@
   高质量 React 开发者社区，有专门的架构与性能频道。适用于：就复杂渲染架构问题向一线实践者求证。
 - [r/webdev](https://www.reddit.com/r/webdev/)
   活跃的 Web 工程社区，经常讨论 SPA vs SSR 选型复盘与真实性能基准测试。适用于：了解不同团队规模下的真实技术取舍。
+- [Local-First Software Community & Discord (localfirstweb.dev)](https://localfirstweb.dev/)
+  聚焦 Local-First、CRDT（Yjs / Automerge / ElectricSQL / Jazz）与 OPFS SQLite 实战落地的国际工程师社区，适合与一线作者探讨离线同步与大文档架构边界。
+- [tldraw Discord & GitHub Discussions](https://github.com/tldraw/tldraw/discussions)
+  现代 Web 无限画布引擎与自由手绘交互实战社区，可参考真实高帧率画布渲染与自定义 Shape/Tool 扩展案例。
 
 ## Gaps
 
 - 流式渲染（Streaming SSR）与 React Server Components（RSC）的底层协议与边界对比：待后续进入进阶课时补充 React RFC 与官方流式 API 文档。
 - 生产级 SSR 缓存架构（CDN Edge Caching / `stale-while-revalidate` / 组件级缓存）实测案例：待选型与优化专题课补充。
 - qiankun ProxySandbox / LegacySandbox / SnapshotSandbox 源码级对比与微前端应用间通信/权限治理实践：待微前端专题第 2、3 课展开补充源码链接与实操用例。
+- Web 手写笔记进阶拆解（压感轮廓算法 + WebGL 折线三角化、Yjs + OPFS 持久化与同步协议、QuickJS/Worker 沙箱宿主手写实战）：待模块三后续课时按学习者选择深入补充。
